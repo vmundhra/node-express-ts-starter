@@ -1,0 +1,40 @@
+services:
+  node-app:
+    build:
+      context: .
+      target: production
+    image: node-app
+    env_file:
+      - .env
+    environment:
+      MONGODB_URL: mongodb://mongodb:27017/node-app
+    ports:
+      - '3000:3000'
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - node-network
+
+  mongodb:
+    image: mongo:8.0
+    ports:
+      - '27017:27017'
+    volumes:
+      - dbdata:/data/db
+    networks:
+      - node-network
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 1m
+      start_interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  dbdata:
+
+networks:
+  node-network:
+    driver: bridge

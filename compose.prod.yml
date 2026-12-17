@@ -1,0 +1,3 @@
+services:
+  node-app:
+    container_name: node-app-prod

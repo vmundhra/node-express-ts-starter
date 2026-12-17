@@ -1,0 +1,9 @@
+services:
+  node-app:
+    build:
+      target: development
+    container_name: node-app-dev
+    command: ['pnpm', 'dev', '-L']
+    volumes:
+      - .:/usr/src/node-app
+      - /usr/src/node-app/node_modules
