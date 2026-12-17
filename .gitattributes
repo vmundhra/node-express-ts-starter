@@ -1,0 +1,50 @@
+# 1. Line Ending Normalization
+# Handle line endings automatically for text files (CRLF on Windows, LF on Unix/Mac)
+* text=auto
+
+# Ensure all source code and config files use LF line endings
+*.ts        text eol=lf
+*.tsx       text eol=lf
+*.js        text eol=lf
+*.jsx       text eol=lf
+*.json      text eol=lf
+*.md        text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.html      text eol=lf
+*.css       text eol=lf
+
+# 2. Package & Lock Files
+# Treat lockfiles as text, but collapse them in GitHub diffs by default
+package-lock.json   text eol=lf
+yarn.lock           text eol=lf
+pnpm-lock.yaml      text eol=lf
+
+# 3. Docker Configurations
+# Must use LF to avoid standard bash/sh syntax errors inside Linux containers
+Dockerfile       text eol=lf
+.dockerignore    text eol=lf
+docker-compose*  text eol=lf
+*.sh             text eol=lf
+
+# 4. Jest Testing & Snapshots
+*.test.ts        text eol=lf
+*.spec.ts        text eol=lf
+*.snap           text eol=lf -diff
+
+# 5. Binary Files (Prevents Git from corrupting images or treating them as text)
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.ico       binary
+*.svg       text
+
+# 6. Release / Archive Management
+# Exclude source files, tests, and configs if you generate a production zip using `git archive`
+/src            export-ignore
+/tests          export-ignore
+.eslintrc*      export-ignore
+.prettier*      export-ignore
+tsconfig.json   export-ignore
+jest.config.*   export-ignore

@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..", //override root back to top instead of src
+    "types": ["jest", "node"],
+    "isolatedModules": true // for ts-jest warning of hybrid module kind...
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", "fixtures", "utils", "**/*.fixture.ts", "**/setupTestDB.ts"]
+}

@@ -1,0 +1,6 @@
+services:
+  node-app:
+    build:
+      target: development
+    container_name: node-app-test
+    command: ['pnpm', 'test']
