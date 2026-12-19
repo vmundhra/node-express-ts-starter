@@ -29,16 +29,16 @@ export const envVarsSchema = z
     NODE_ENV: z.enum(['production', 'development', 'test']),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     MONGODB_URL: z.string().min(1, 'Mongo DB url is required'),
-    JWT_SECRET: z.string().min(1, 'JWT secret key is required'),
+    JWT_SECRET: z.string().trim().min(1, 'JWT secret key is required'),
     JWT_ACCESS_EXPIRATION_MINUTES: z.coerce.number().int().positive().default(30),
     JWT_REFRESH_EXPIRATION_DAYS: z.coerce.number().int().positive().default(30),
     JWT_RESET_PASSWORD_EXPIRATION_MINUTES: z.coerce.number().int().positive().default(10),
     JWT_VERIFY_EMAIL_EXPIRATION_MINUTES: z.coerce.number().int().positive().default(10),
-    SMTP_HOST: z.string().optional(),
+    SMTP_HOST: z.string().trim().optional(),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
-    SMTP_USERNAME: z.string().optional(),
-    SMTP_PASSWORD: z.string().optional(),
-    EMAIL_FROM: z.string().optional(),
+    SMTP_USERNAME: z.string().trim().optional(),
+    SMTP_PASSWORD: z.string().trim().optional(),
+    EMAIL_FROM: z.string().trim().optional(),
     FRONTEND_URL: z.url().optional(),
     CORS_ORIGINS: z
       .string()
@@ -100,6 +100,14 @@ export const envVarsSchema = z
         });
       }
     });
+
+    if (env.EMAIL_FROM && !z.email().safeParse(env.EMAIL_FROM).success) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMAIL_FROM'],
+        message: 'EMAIL_FROM must be a valid email address in production',
+      });
+    }
   });
 
 const envVars = envVarsSchema.parse(process.env);
