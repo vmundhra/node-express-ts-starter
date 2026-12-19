@@ -125,7 +125,7 @@ export default router;
  *             schema:
  *               type: object
  *               properties:
- *                 results:
+ *                 items:
  *                   type: array
  *                   items:
  *                     $ref: '#/components/schemas/User'
@@ -138,7 +138,7 @@ export default router;
  *                 totalPages:
  *                   type: integer
  *                   example: 1
- *                 totalResults:
+ *                 totalItems:
  *                   type: integer
  *                   example: 1
  *       "401":
@@ -149,7 +149,7 @@ export default router;
 
 /**
  * @swagger
- * /users/{id}:
+ * /users/{userId}:
  *   get:
  *     summary: Get a user
  *     description: Logged in users can fetch only their own user information. Only admins can fetch other users.
@@ -158,7 +158,7 @@ export default router;
  *       - bearerAuth: []
  *     parameters:
  *       - in: path
- *         name: id
+ *         name: userId
  *         required: true
  *         schema:
  *           type: string
@@ -185,7 +185,7 @@ export default router;
  *       - bearerAuth: []
  *     parameters:
  *       - in: path
- *         name: id
+ *         name: userId
  *         required: true
  *         schema:
  *           type: string
@@ -236,13 +236,13 @@ export default router;
  *       - bearerAuth: []
  *     parameters:
  *       - in: path
- *         name: id
+ *         name: userId
  *         required: true
  *         schema:
  *           type: string
  *         description: User id
  *     responses:
- *       "200":
+ *       "204":
  *         description: No content
  *       "401":
  *         $ref: '#/components/responses/Unauthorized'

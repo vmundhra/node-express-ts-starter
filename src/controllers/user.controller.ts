@@ -3,18 +3,20 @@ import httpStatus from 'http-status';
 
 import pick from '../utils/pick';
 import { userService } from '../services';
-import type { UserRawAttrs } from '../models';
-import type { CreateUserBody } from '../validations';
+import type { CreateUserBody, GetUsersQuery, UpdateUserBody, UserIdParams } from '../validations';
 import ApiError from '../utils/ApiError';
 
 // Create user handler
-const createUser = async (req: { body: CreateUserBody }, res: Response): Promise<void> => {
+const createUser = async (req: Request<Record<string, string>, unknown, CreateUserBody>, res: Response): Promise<void> => {
   const user = await userService.createUser(req.body);
   res.status(httpStatus.CREATED).send(user);
 };
 
 // Get users handler
-const getUsers = async (req: Request, res: Response): Promise<void> => {
+const getUsers = async (
+  req: Request<Record<string, string>, unknown, unknown, GetUsersQuery>,
+  res: Response,
+): Promise<void> => {
   const query = req.query;
   const filter = pick(query, ['name', 'role']);
   const opts = pick(query, ['sortBy', 'limit', 'page']);
@@ -23,8 +25,8 @@ const getUsers = async (req: Request, res: Response): Promise<void> => {
 };
 
 // Get user handler
-const getUser = async (req: Request, res: Response): Promise<void> => {
-  const userId = req.params.userId as string;
+const getUser = async (req: Request<UserIdParams>, res: Response): Promise<void> => {
+  const { userId } = req.params;
   const user = await userService.getUserById(userId);
   if (!user) {
     throw new ApiError(httpStatus.NOT_FOUND, 'User not found');
@@ -33,15 +35,15 @@ const getUser = async (req: Request, res: Response): Promise<void> => {
 };
 
 // Update user handler
-const updateUser = async (req: Request, res: Response): Promise<void> => {
-  const userId = req.params.userId as string;
-  const user = await userService.updateUserById(userId, req.body as UserRawAttrs);
+const updateUser = async (req: Request<UserIdParams, unknown, UpdateUserBody>, res: Response): Promise<void> => {
+  const { userId } = req.params;
+  const user = await userService.updateUserById(userId, req.body);
   res.send(user);
 };
 
 // Delete user handler
-const deleteUser = async (req: Request, res: Response): Promise<void> => {
-  const userId = req.params.userId as string;
+const deleteUser = async (req: Request<UserIdParams>, res: Response): Promise<void> => {
+  const { userId } = req.params;
   await userService.deleteUserById(userId);
   res.status(httpStatus.NO_CONTENT).send();
 };

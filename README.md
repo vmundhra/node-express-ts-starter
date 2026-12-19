@@ -114,6 +114,10 @@ pnpm test:watch
 pnpm coverage
 ```
 
+Coverage must remain at 100% for statements, branches, functions, and lines
+in the files Jest includes in its coverage report. `pnpm coverage` fails if a
+threshold drops below 100%.
+
 Docker:
 
 ```bash
@@ -143,6 +147,8 @@ pnpm prettier
 pnpm prettier:fix
 ```
 
+`pnpm lint` also fails on warnings, so the quality gate is warning-free.
+
 ## Environment Variables
 
 The environment variables can be found and modified in the `.env` file. They come with these default values:
@@ -151,12 +157,15 @@ The environment variables can be found and modified in the `.env` file. They com
 # Port number
 PORT=3000
 
+# Runtime environment
+NODE_ENV=development
+
 # URL of the Mongo DB
 MONGODB_URL=mongodb://127.0.0.1:27017/node-starter
 
 # JWT
-# JWT secret key
-JWT_SECRET=thisisasamplesecret
+# Replace with a random secret. Production requires at least 32 characters.
+JWT_SECRET=replace-this-with-a-random-secret-at-least-32-characters
 # Number of minutes after which an access token expires
 JWT_ACCESS_EXPIRATION_MINUTES=30
 # Number of days after which a refresh token expires
@@ -169,7 +178,19 @@ SMTP_PORT=587
 SMTP_USERNAME=email-server-username
 SMTP_PASSWORD=email-server-password
 EMAIL_FROM=support@yourapp.com
+
+# Frontend URL used to construct password reset and email verification links
+FRONTEND_URL=http://localhost:3000
+
+# Comma-separated browser origins allowed by CORS
+CORS_ORIGINS=http://localhost:3000,http://localhost:5173
 ```
+
+In production, set `CORS_ORIGINS` to explicit HTTP(S) origins (wildcards are rejected),
+set `FRONTEND_URL` to an HTTPS address, use a JWT secret of at least 32 characters,
+and provide all SMTP settings. Missing or invalid production settings prevent startup.
+SMTP credentials and production secrets must be set in the deployment environment, not
+committed to source control.
 
 ## Project Structure
 

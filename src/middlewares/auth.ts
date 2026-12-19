@@ -10,24 +10,11 @@ import { tokenTypes } from '../config/tokens';
 
 const secretKey = new TextEncoder().encode(config.jwt.secret);
 
-/*
-interface AccessTokenPayload extends JWTPayload {
-  sub: string;
-  type: string;
-  exp: number;
-}
-*/
-
 export interface AuthenticatedRequest extends Request {
   user?: UserDocument;
 }
 
 const verifyToken = async (token: string): Promise<JWTPayload> => {
-  /*
-  const { payload } = await jwtVerify(token, secretKey, {
-    algorithms: ['HS256'],
-  });
-  */
   const { payload } = await jwtVerify(token, secretKey, {
     algorithms: ['HS256'],
   });

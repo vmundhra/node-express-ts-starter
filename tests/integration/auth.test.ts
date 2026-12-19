@@ -177,6 +177,23 @@ describe('Auth routes', () => {
   });
 
   describe('POST /v1/auth/refresh-tokens', () => {
+    test.each([
+      ['subject is missing', { type: tokenTypes.REFRESH }, true],
+      ['subject is empty', { sub: '', type: tokenTypes.REFRESH }, true],
+      ['expiration is missing', { sub: userOne._id.toHexString(), type: tokenTypes.REFRESH }, false],
+    ])('should reject a signed refresh token when its %s', async (_description, payload, includeExpiration) => {
+      await insertUsers([userOne]);
+      const signedToken = new SignJWT(payload).setProtectedHeader({ alg: 'HS256' }).setIssuedAt();
+      if (includeExpiration) {
+        signedToken.setExpirationTime('15m');
+      }
+      const refreshToken = await signedToken.sign(new TextEncoder().encode(config.jwt.secret));
+      const expires = addDays(new Date(), config.jwt.refreshExpirationDays);
+      await tokenService.saveToken(refreshToken, userOne._id.toHexString(), expires, tokenTypes.REFRESH);
+
+      await request(app).post('/v1/auth/refresh-tokens').send({ refreshToken }).expect(httpStatus.UNAUTHORIZED);
+    });
+
     test('should return 200 and new auth tokens if refresh token is valid', async () => {
       await insertUsers([userOne]);
       const expires = addDays(new Date(), config.jwt.refreshExpirationDays);
@@ -201,6 +218,23 @@ describe('Auth routes', () => {
       expect(dbRefreshTokenCount).toBe(1);
     });
 
+    test('should return 500 when refresh-token lookup fails operationally', async () => {
+      await insertUsers([userOne]);
+      const expires = addDays(new Date(), config.jwt.refreshExpirationDays);
+      const refreshToken = await tokenService.generateToken(userOne._id.toHexString(), expires, tokenTypes.REFRESH);
+      await tokenService.saveToken(refreshToken, userOne._id.toHexString(), expires, tokenTypes.REFRESH);
+      jest.spyOn(Token, 'findOne').mockImplementation(() => {
+        throw new Error('database unavailable');
+      });
+
+      const response = await request(app)
+        .post('/v1/auth/refresh-tokens')
+        .send({ refreshToken })
+        .expect(httpStatus.INTERNAL_SERVER_ERROR);
+
+      expect(response.body).toMatchObject({ code: httpStatus.INTERNAL_SERVER_ERROR });
+    });
+
     test('should return 400 error if refresh token is missing from request body', async () => {
       await request(app).post('/v1/auth/refresh-tokens').send().expect(httpStatus.BAD_REQUEST);
     });
@@ -214,6 +248,15 @@ describe('Auth routes', () => {
         tokenTypes.REFRESH,
         'invalidSecret',
       );
+      await tokenService.saveToken(refreshToken, userOne._id.toHexString(), expires, tokenTypes.REFRESH);
+
+      await request(app).post('/v1/auth/refresh-tokens').send({ refreshToken }).expect(httpStatus.UNAUTHORIZED);
+    });
+
+    test('should return 401 if the signed token type does not match its stored type', async () => {
+      await insertUsers([userOne]);
+      const expires = addDays(new Date(), config.jwt.refreshExpirationDays);
+      const refreshToken = await tokenService.generateToken(userOne._id.toHexString(), expires, tokenTypes.RESET_PASSWORD);
       await tokenService.saveToken(refreshToken, userOne._id.toHexString(), expires, tokenTypes.REFRESH);
 
       await request(app).post('/v1/auth/refresh-tokens').send({ refreshToken }).expect(httpStatus.UNAUTHORIZED);

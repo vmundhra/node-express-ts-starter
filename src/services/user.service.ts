@@ -6,8 +6,7 @@ import type { PaginationOptions, PaginatedResult } from '../models/plugins';
 import ServiceError from '../utils/ServiceError';
 import { errorTypes } from '../config/errors';
 
-// Select only name, email, password, isEmailVerified and make all of them optional
-export type UpdateUserBody = Partial<Pick<UserRawAttrs, 'name' | 'email' | 'password' | 'isEmailVerified'>>;
+type UserUpdateData = Partial<Pick<UserRawAttrs, 'name' | 'email' | 'password' | 'isEmailVerified'>>;
 
 /**
  * Create a user
@@ -59,10 +58,10 @@ const getUserByEmail = async (email: string): Promise<UserDocument | null> => {
 /**
  * Update user by id
  * @param {string} userId
- * @param {UpdateUserBody} updateBody
+ * @param {UserUpdateData} updateBody
  * @returns {Promise<UserDocument>}
  */
-const updateUserById = async (userId: string, updateBody: UpdateUserBody): Promise<UserDocument> => {
+const updateUserById = async (userId: string, updateBody: UserUpdateData): Promise<UserDocument> => {
   const user = await getUserById(userId);
   if (!user) {
     throw new ServiceError(errorTypes.NOT_FOUND, 'User not found');

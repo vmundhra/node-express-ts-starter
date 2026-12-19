@@ -1,4 +1,4 @@
-import { SignJWT, jwtVerify } from 'jose';
+import { SignJWT, errors as joseErrors, jwtVerify, type JWTPayload } from 'jose';
 import { addMinutes, addDays, getUnixTime } from 'date-fns';
 import { Types } from 'mongoose';
 
@@ -8,6 +8,11 @@ import { Token, type TokenDocument, type UserDocument } from '../models';
 import ServiceError from '../utils/ServiceError';
 import { tokenTypes, type TokenType } from '../config/tokens';
 import { errorTypes } from '../config/errors';
+
+export interface AuthTokens {
+  access: { token: string; expires: Date };
+  refresh: { token: string; expires: Date };
+}
 
 /**
  * Generate token
@@ -57,9 +62,20 @@ const saveToken = async (
  */
 const verifyToken = async (token: string, type: TokenType): Promise<TokenDocument> => {
   const secret = new TextEncoder().encode(config.jwt.secret);
-  const { payload } = (await jwtVerify(token, secret)) as {
-    payload: { sub: string; type: TokenType };
-  };
+  let payload: JWTPayload;
+  try {
+    ({ payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] }));
+  } catch (error) {
+    if (error instanceof joseErrors.JOSEError) {
+      throw new ServiceError(errorTypes.UNAUTHORIZED, 'Please authenticate');
+    }
+    throw error;
+  }
+
+  if (typeof payload.sub !== 'string' || !payload.sub || payload.type !== type || typeof payload.exp !== 'number') {
+    throw new ServiceError(errorTypes.UNAUTHORIZED, 'Please authenticate');
+  }
+
   const tokenDoc = await Token.findOne({
     token,
     type,
@@ -67,7 +83,7 @@ const verifyToken = async (token: string, type: TokenType): Promise<TokenDocumen
     blacklisted: false,
   });
   if (!tokenDoc) {
-    throw new Error('Token not found');
+    throw new ServiceError(errorTypes.UNAUTHORIZED, 'Please authenticate');
   }
   return tokenDoc;
 };
@@ -77,12 +93,7 @@ const verifyToken = async (token: string, type: TokenType): Promise<TokenDocumen
  * @param {UserDocument} user
  * @returns {Promise<{ access: { token: string; expires: Date }; refresh: { token: string; expires: Date } }>}
  */
-const generateAuthTokens = async (
-  user: UserDocument,
-): Promise<{
-  access: { token: string; expires: Date };
-  refresh: { token: string; expires: Date };
-}> => {
+const generateAuthTokens = async (user: UserDocument): Promise<AuthTokens> => {
   const accessTokenExpires = addMinutes(new Date(), config.jwt.accessExpirationMinutes);
   const accessToken = await generateToken(user.id, accessTokenExpires, tokenTypes.ACCESS);
 
