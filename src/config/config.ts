@@ -1,47 +1,117 @@
 import dotenv from 'dotenv';
 import path from 'path';
 import { z } from 'zod';
-import { ConnectOptions } from 'mongoose';
+import type { ConnectOptions } from 'mongoose';
 
 dotenv.config({
   path: path.join(__dirname, '../../.env'),
   quiet: true,
 });
 
-// 1. Environment variables schema
-const envVarsSchema = z.object({
-  NODE_ENV: z.enum(['production', 'development', 'test']),
-  PORT: z.coerce.number().default(3000),
+const developmentCorsOrigins = [
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
 
-  MONGODB_URL: z.string().min(1, 'Mongo DB url is required'),
+const isHttpOrigin = (origin: string): boolean => {
+  try {
+    const url = new URL(origin);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === origin;
+  } catch {
+    return false;
+  }
+};
 
-  JWT_SECRET: z.string().min(1, 'JWT secret key is required'),
-  JWT_ACCESS_EXPIRATION_MINUTES: z.coerce.number().default(30),
-  JWT_REFRESH_EXPIRATION_DAYS: z.coerce.number().default(30),
-  JWT_RESET_PASSWORD_EXPIRATION_MINUTES: z.coerce.number().default(10),
-  JWT_VERIFY_EMAIL_EXPIRATION_MINUTES: z.coerce.number().default(10),
+export const envVarsSchema = z
+  .object({
+    NODE_ENV: z.enum(['production', 'development', 'test']),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    MONGODB_URL: z.string().min(1, 'Mongo DB url is required'),
+    JWT_SECRET: z.string().trim().min(1, 'JWT secret key is required'),
+    JWT_ACCESS_EXPIRATION_MINUTES: z.coerce.number().int().positive().default(30),
+    JWT_REFRESH_EXPIRATION_DAYS: z.coerce.number().int().positive().default(30),
+    JWT_RESET_PASSWORD_EXPIRATION_MINUTES: z.coerce.number().int().positive().default(10),
+    JWT_VERIFY_EMAIL_EXPIRATION_MINUTES: z.coerce.number().int().positive().default(10),
+    SMTP_HOST: z.string().trim().optional(),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+    SMTP_USERNAME: z.string().trim().optional(),
+    SMTP_PASSWORD: z.string().trim().optional(),
+    EMAIL_FROM: z.string().trim().optional(),
+    FRONTEND_URL: z.url().optional(),
+    CORS_ORIGINS: z
+      .string()
+      .optional()
+      .transform(
+        (value) =>
+          value
+            ?.split(',')
+            .map((origin) => origin.trim())
+            .filter(Boolean) ?? [],
+      ),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV !== 'production') {
+      return;
+    }
 
-  SMTP_HOST: z.string().optional(),
-  SMTP_PORT: z.coerce.number().optional(),
-  SMTP_USERNAME: z.string().optional(),
-  SMTP_PASSWORD: z.string().optional(),
-  EMAIL_FROM: z.string().optional(),
-});
+    if (env.JWT_SECRET.length < 32) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_SECRET'],
+        message: 'JWT secret must be at least 32 characters in production',
+      });
+    }
 
-/*
- // you can derive types like this
- export type EnvVars = z.infer<typeof envVarsSchema>;
-*/
+    if (env.CORS_ORIGINS.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CORS_ORIGINS'],
+        message: 'CORS_ORIGINS must contain at least one allowed origin in production',
+      });
+    }
 
-/* two useful zod utilities:
- type Input = z.input<typeof envVarsSchema>;  //represents the data before validation.
- type Output = z.output<typeof envVarsSchema>; //represents the data after validation and transformations.
-*/
+    env.CORS_ORIGINS.forEach((origin) => {
+      if (origin === '*' || !isHttpOrigin(origin)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CORS_ORIGINS'],
+          message: 'Production CORS origins must be explicit HTTP or HTTPS origins; wildcard is not allowed',
+        });
+      }
+    });
 
-// 2. Validate environment variables
+    if (!env.FRONTEND_URL?.startsWith('https://')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FRONTEND_URL'],
+        message: 'A secure HTTPS FRONTEND_URL is required in production',
+      });
+    }
+
+    const smtpFields = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USERNAME', 'SMTP_PASSWORD', 'EMAIL_FROM'] as const;
+    smtpFields.forEach((field) => {
+      if (!env[field]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: `${field} is required in production`,
+        });
+      }
+    });
+
+    if (env.EMAIL_FROM && !z.email().safeParse(env.EMAIL_FROM).success) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMAIL_FROM'],
+        message: 'EMAIL_FROM must be a valid email address in production',
+      });
+    }
+  });
+
 const envVars = envVarsSchema.parse(process.env);
 
-// 3. Build application configuration
 const config = {
   env: envVars.NODE_ENV,
   port: envVars.PORT,
@@ -69,6 +139,16 @@ const config = {
       },
     },
     from: envVars.EMAIL_FROM,
+    frontendUrl: envVars.FRONTEND_URL ?? 'http://localhost:3000',
+  },
+
+  cors: {
+    allowedOrigins:
+      envVars.CORS_ORIGINS.length > 0
+        ? envVars.CORS_ORIGINS
+        : envVars.NODE_ENV === 'production'
+          ? []
+          : developmentCorsOrigins,
   },
 };
 

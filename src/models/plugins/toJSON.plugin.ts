@@ -1,4 +1,4 @@
-import mongoose, { type Model, type Schema } from 'mongoose';
+import mongoose, { type Schema } from 'mongoose';
 
 /**
  * A mongoose schema plugin which applies the following in the toJSON transform call:
@@ -31,9 +31,7 @@ const deleteAtPath = (obj: unknown, path: string[], index: number): void => {
   deleteAtPath(next, path, index + 1);
 };
 
-const toJSON = <T, M extends Model<T>, TInstanceMethods, TQueryHelpers, TVirtuals, TStaticMethods>(
-  schema: Schema<T, M, TInstanceMethods, TQueryHelpers, TVirtuals, TStaticMethods>,
-): void => {
+const toJSON = (schema: Schema): void => {
   const existingToJSON = (schema.get('toJSON') ?? {}) as TransformOptions;
   const existingTransform = existingToJSON.transform;
 

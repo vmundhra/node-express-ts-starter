@@ -114,6 +114,10 @@ pnpm test:watch
 pnpm coverage
 ```
 
+Coverage must remain at 100% for statements, branches, functions, and lines
+in the files Jest includes in its coverage report. `pnpm coverage` fails if a
+threshold drops below 100%.
+
 Docker:
 
 ```bash
@@ -143,33 +147,19 @@ pnpm prettier
 pnpm prettier:fix
 ```
 
+`pnpm lint` also fails on warnings, so the quality gate is warning-free.
+
 ## Environment Variables
 
-The environment variables can be found and modified in the `.env` file. They come with these default values:
+Copy `.env.example` to `.env` for local development. The example lists the supported
+environment variables and local defaults; provide deployment-specific values through
+the deployment environment.
 
-```bash
-# Port number
-PORT=3000
-
-# URL of the Mongo DB
-MONGODB_URL=mongodb://127.0.0.1:27017/node-starter
-
-# JWT
-# JWT secret key
-JWT_SECRET=thisisasamplesecret
-# Number of minutes after which an access token expires
-JWT_ACCESS_EXPIRATION_MINUTES=30
-# Number of days after which a refresh token expires
-JWT_REFRESH_EXPIRATION_DAYS=30
-
-# SMTP configuration options for the email service
-# For testing, you can use a fake SMTP service like Ethereal: https://ethereal.email/create
-SMTP_HOST=email-server
-SMTP_PORT=587
-SMTP_USERNAME=email-server-username
-SMTP_PASSWORD=email-server-password
-EMAIL_FROM=support@yourapp.com
-```
+In production, set `CORS_ORIGINS` to explicit HTTP(S) origins (wildcards are rejected),
+set `FRONTEND_URL` to an HTTPS address, use a JWT secret of at least 32 characters,
+and provide all SMTP settings. Missing or invalid production settings prevent startup.
+SMTP credentials and production secrets must be set in the deployment environment, not
+committed to source control.
 
 ## Project Structure
 

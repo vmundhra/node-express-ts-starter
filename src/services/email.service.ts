@@ -9,7 +9,9 @@ if (config.env !== 'test') {
   transport
     .verify()
     .then(() => logger.info('Connected to email server'))
-    .catch(() => logger.warn('Unable to connect to email server. Make sure you have configured the SMTP options in .env'));
+    .catch((error: unknown) => {
+      logger.warn('Unable to connect to email server. Check the SMTP configuration.', error);
+    });
 }
 
 /**
@@ -32,10 +34,10 @@ const sendEmail = async (to: string, subject: string, text: string): Promise<voi
  */
 const sendResetPasswordEmail = async (to: string, token: string): Promise<void> => {
   const subject = 'Reset password';
-  // replace this url with the link to the reset password page of your front-end app
-  const resetPasswordUrl = `http://link-to-app/reset-password?token=${token}`;
+  const resetPasswordUrl = new URL('/reset-password', config.email.frontendUrl);
+  resetPasswordUrl.searchParams.set('token', token);
   const text = `Dear user,
-To reset your password, click on this link: ${resetPasswordUrl}
+To reset your password, click on this link: ${resetPasswordUrl.toString()}
 If you did not request any password resets, then ignore this email.`;
   await sendEmail(to, subject, text);
 };
@@ -48,10 +50,10 @@ If you did not request any password resets, then ignore this email.`;
  */
 const sendVerificationEmail = async (to: string, token: string): Promise<void> => {
   const subject = 'Email Verification';
-  // replace this url with the link to the email verification page of your front-end app
-  const verificationEmailUrl = `http://link-to-app/verify-email?token=${token}`;
+  const verificationEmailUrl = new URL('/verify-email', config.email.frontendUrl);
+  verificationEmailUrl.searchParams.set('token', token);
   const text = `Dear user,
-To verify your email, click on this link: ${verificationEmailUrl}
+To verify your email, click on this link: ${verificationEmailUrl.toString()}
 If you did not create an account, then ignore this email.`;
   await sendEmail(to, subject, text);
 };

@@ -2,7 +2,7 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import helmet from 'helmet';
 import mongoSanitize from 'express-mongo-sanitize';
 import compression from 'compression';
-import cors from 'cors';
+import cors, { type CorsOptions } from 'cors';
 import httpStatus from 'http-status';
 
 import config from './config/config';
@@ -14,6 +14,11 @@ import { errorConverter, errorHandler } from './middlewares/error';
 import ApiError from './utils/ApiError';
 
 const app = express();
+const corsOptions: CorsOptions = {
+  origin(origin, callback) {
+    callback(null, !origin || config.cors.allowedOrigins.includes(origin));
+  },
+};
 
 if (config.env !== 'test') {
   app.use(successHandler);
@@ -37,8 +42,8 @@ app.use(mongoSanitize());
 app.use(compression());
 
 // enable cors
-app.use(cors());
-app.options('/*splat', cors());
+app.use(cors(corsOptions));
+app.options('/*splat', cors(corsOptions));
 
 // limit repeated failed requests to auth endpoints
 if (config.env === 'production') {

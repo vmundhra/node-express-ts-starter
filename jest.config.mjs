@@ -10,6 +10,14 @@ export default defineConfig({
   coverageDirectory: 'coverage',
   coveragePathIgnorePatterns: ['node_modules', 'src/config', 'src/app.ts', 'tests'],
   coverageReporters: ['text', 'lcov', 'clover', 'html'],
+  coverageThreshold: {
+    global: {
+      branches: 100,
+      functions: 100,
+      lines: 100,
+      statements: 100,
+    },
+  },
   modulePathIgnorePatterns: ['<rootDir>/dist/'],
   testMatch: ['**/tests/**/*.test.ts'],
   transform: {

@@ -24,16 +24,13 @@ const getUsers = {
 };
 type GetUsersQuery = z.infer<typeof getUsers.query>;
 
-const getUser = {
-  params: z.object({
-    userId: objectId,
-  }),
-};
+const userIdParams = z.object({ userId: objectId });
+type UserIdParams = z.infer<typeof userIdParams>;
+
+const getUser = { params: userIdParams };
 
 const updateUser = {
-  params: z.object({
-    userId: objectId,
-  }),
+  params: userIdParams,
   body: z
     .object({
       email: z.email().exactOptional(),
@@ -44,12 +41,9 @@ const updateUser = {
       error: 'At least one field must be provided',
     }),
 };
+type UpdateUserBody = z.infer<typeof updateUser.body>;
 
-const deleteUser = {
-  params: z.object({
-    userId: objectId,
-  }),
-};
+const deleteUser = { params: userIdParams };
 
 export { createUser, getUsers, getUser, updateUser, deleteUser };
-export type { CreateUserBody, GetUsersQuery };
+export type { CreateUserBody, GetUsersQuery, UserIdParams, UpdateUserBody };

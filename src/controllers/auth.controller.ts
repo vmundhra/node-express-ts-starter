@@ -9,19 +9,20 @@ import type {
   RefreshTokensBody,
   ForgotPasswordBody,
   ResetPasswordRequest,
+  VerifyEmailQuery,
 } from '../validations';
 import { type AuthenticatedRequest } from '../middlewares/auth';
 import ApiError from '../utils/ApiError';
 
 // Register handler
-const register = async (req: { body: RegisterUserBody }, res: Response): Promise<void> => {
+const register = async (req: Request<Record<string, string>, unknown, RegisterUserBody>, res: Response): Promise<void> => {
   const user = await userService.createUser(req.body);
   const tokens = await tokenService.generateAuthTokens(user);
   res.status(httpStatus.CREATED).send({ user, tokens });
 };
 
 // Login handler
-const login = async (req: { body: LoginUserBody }, res: Response): Promise<void> => {
+const login = async (req: Request<Record<string, string>, unknown, LoginUserBody>, res: Response): Promise<void> => {
   const { email, password } = req.body;
   const user = await authService.loginUserWithEmailAndPassword(email, password);
   const tokens = await tokenService.generateAuthTokens(user);
@@ -29,19 +30,25 @@ const login = async (req: { body: LoginUserBody }, res: Response): Promise<void>
 };
 
 // Logout handler
-const logout = async (req: { body: LogoutUserBody }, res: Response): Promise<void> => {
+const logout = async (req: Request<Record<string, string>, unknown, LogoutUserBody>, res: Response): Promise<void> => {
   await authService.logout(req.body.refreshToken);
   res.status(httpStatus.NO_CONTENT).send();
 };
 
 // Refresh tokens handler
-const refreshTokens = async (req: { body: RefreshTokensBody }, res: Response): Promise<void> => {
+const refreshTokens = async (
+  req: Request<Record<string, string>, unknown, RefreshTokensBody>,
+  res: Response,
+): Promise<void> => {
   const tokens = await authService.refreshAuth(req.body.refreshToken);
   res.send({ ...tokens });
 };
 
 // Forgot password handler
-const forgotPassword = async (req: { body: ForgotPasswordBody }, res: Response): Promise<void> => {
+const forgotPassword = async (
+  req: Request<Record<string, string>, unknown, ForgotPasswordBody>,
+  res: Response,
+): Promise<void> => {
   const resetPasswordToken = await tokenService.generateResetPasswordToken(req.body.email);
   await emailService.sendResetPasswordEmail(req.body.email, resetPasswordToken);
   res.status(httpStatus.NO_CONTENT).send();
@@ -49,7 +56,7 @@ const forgotPassword = async (req: { body: ForgotPasswordBody }, res: Response):
 
 // Reset password handler
 const resetPassword = async (
-  req: { query: ResetPasswordRequest['query']; body: ResetPasswordRequest['body'] },
+  req: Request<Record<string, string>, unknown, ResetPasswordRequest['body'], ResetPasswordRequest['query']>,
   res: Response,
 ): Promise<void> => {
   const token = req.query.token;
@@ -70,8 +77,11 @@ const sendVerificationEmail = async (req: AuthenticatedRequest, res: Response): 
 };
 
 // Verify email handler
-const verifyEmail = async (req: Request, res: Response): Promise<void> => {
-  const token = req.query.token as string;
+const verifyEmail = async (
+  req: Request<Record<string, string>, unknown, unknown, VerifyEmailQuery>,
+  res: Response,
+): Promise<void> => {
+  const { token } = req.query;
   await authService.verifyEmail(token);
   res.status(httpStatus.NO_CONTENT).send();
 };

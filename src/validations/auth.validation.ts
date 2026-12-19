@@ -13,7 +13,7 @@ type RegisterUserBody = z.infer<typeof register.body>;
 
 const login = {
   body: z.object({
-    email: z.string(),
+    email: z.email(),
     password: z.string(),
   }),
 };
@@ -58,6 +58,15 @@ const verifyEmail = {
     token: z.string(),
   }),
 };
+type VerifyEmailQuery = z.infer<typeof verifyEmail.query>;
 
 export { register, login, logout, refreshTokens, forgotPassword, resetPassword, verifyEmail };
-export type { RegisterUserBody, LoginUserBody, LogoutUserBody, RefreshTokensBody, ForgotPasswordBody, ResetPasswordRequest };
+export type {
+  RegisterUserBody,
+  LoginUserBody,
+  LogoutUserBody,
+  RefreshTokensBody,
+  ForgotPasswordBody,
+  ResetPasswordRequest,
+  VerifyEmailQuery,
+};
