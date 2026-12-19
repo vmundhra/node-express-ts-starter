@@ -151,40 +151,9 @@ pnpm prettier:fix
 
 ## Environment Variables
 
-The environment variables can be found and modified in the `.env` file. They come with these default values:
-
-```bash
-# Port number
-PORT=3000
-
-# Runtime environment
-NODE_ENV=development
-
-# URL of the Mongo DB
-MONGODB_URL=mongodb://127.0.0.1:27017/node-starter
-
-# JWT
-# Replace with a random secret. Production requires at least 32 characters.
-JWT_SECRET=replace-this-with-a-random-secret-at-least-32-characters
-# Number of minutes after which an access token expires
-JWT_ACCESS_EXPIRATION_MINUTES=30
-# Number of days after which a refresh token expires
-JWT_REFRESH_EXPIRATION_DAYS=30
-
-# SMTP configuration options for the email service
-# For testing, you can use a fake SMTP service like Ethereal: https://ethereal.email/create
-SMTP_HOST=email-server
-SMTP_PORT=587
-SMTP_USERNAME=email-server-username
-SMTP_PASSWORD=email-server-password
-EMAIL_FROM=support@yourapp.com
-
-# Frontend URL used to construct password reset and email verification links
-FRONTEND_URL=http://localhost:3000
-
-# Comma-separated browser origins allowed by CORS
-CORS_ORIGINS=http://localhost:3000,http://localhost:5173
-```
+Copy `.env.example` to `.env` for local development. The example lists the supported
+environment variables and local defaults; provide deployment-specific values through
+the deployment environment.
 
 In production, set `CORS_ORIGINS` to explicit HTTP(S) origins (wildcards are rejected),
 set `FRONTEND_URL` to an HTTPS address, use a JWT secret of at least 32 characters,
