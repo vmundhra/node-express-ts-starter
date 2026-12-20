@@ -10,24 +10,11 @@ import { tokenTypes } from '../config/tokens';
 
 const secretKey = new TextEncoder().encode(config.jwt.secret);
 
-/*
-interface AccessTokenPayload extends JWTPayload {
-  sub: string;
-  type: string;
-  exp: number;
-}
-*/
-
-export interface AuthenticatedRequest extends Request {
+export type AuthenticatedRequest<T extends Request = Request> = T & {
   user?: UserDocument;
-}
+};
 
 const verifyToken = async (token: string): Promise<JWTPayload> => {
-  /*
-  const { payload } = await jwtVerify(token, secretKey, {
-    algorithms: ['HS256'],
-  });
-  */
   const { payload } = await jwtVerify(token, secretKey, {
     algorithms: ['HS256'],
   });
@@ -88,13 +75,13 @@ const authenticateRequest = async (req: Request, requiredRights: string[]): Prom
 
 const auth =
   (...requiredRights: string[]) =>
-  async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
-    try {
-      await authenticateRequest(req, requiredRights);
-      next();
-    } catch (error) {
-      next(error);
-    }
-  };
+    async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+      try {
+        await authenticateRequest(req, requiredRights);
+        next();
+      } catch (error) {
+        next(error);
+      }
+    };
 
 export default auth;

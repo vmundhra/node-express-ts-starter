@@ -1,50 +1,27 @@
 import type { Request, Response, NextFunction } from 'express';
 import httpStatus from 'http-status';
 
+import type { RequestValidationSchema } from '../types';
 import ApiError from '../utils/ApiError';
 
-interface ZodValidationSchema {
-  params?: unknown;
-  query?: unknown;
-  body?: unknown;
-}
+const VALIDATION_KEYS = ['params', 'query', 'body'] as const;
 
 const validate =
-  (schema: ZodValidationSchema) =>
+  (schema: RequestValidationSchema) =>
   (req: Request, _res: Response, next: NextFunction): void => {
-    const validations: {
-      schema: unknown;
-      data: unknown;
-      key: 'params' | 'query' | 'body';
-    }[] = [];
+    for (const key of VALIDATION_KEYS) {
+      const zodSchema = schema[key];
+      if (!zodSchema) {
+        continue;
+      }
 
-    if (schema.params) {
-      validations.push({
-        schema: schema.params,
-        data: req.params,
-        key: 'params',
-      });
-    }
-    if (schema.query) {
-      validations.push({ schema: schema.query, data: req.query, key: 'query' });
-    }
-    if (schema.body) {
-      validations.push({ schema: schema.body, data: req.body, key: 'body' });
-    }
-
-    for (const { schema: s, data, key } of validations) {
-      // Use type assertion for Zod v4 compatibility
-      const zodSchema = s as {
-        safeParse: (
-          data: unknown,
-        ) => { success: true; data: unknown } | { success: false; error: { issues: { message: string }[] } };
-      };
-      const result = zodSchema.safeParse(data);
+      const result = zodSchema.safeParse(req[key]);
       if (!result.success) {
         const errorMessage = result.error.issues.map((e) => e.message).join(', ');
         next(new ApiError(httpStatus.BAD_REQUEST, errorMessage));
         return;
       }
+
       Object.assign(req, { [key]: result.data });
     }
 

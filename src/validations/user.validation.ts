@@ -11,8 +11,6 @@ const createUser = {
   }),
 };
 
-type CreateUserBody = z.infer<typeof createUser.body>;
-
 const getUsers = {
   query: z.object({
     name: z.string().exactOptional(),
@@ -22,7 +20,6 @@ const getUsers = {
     page: z.coerce.number().int().positive().exactOptional(),
   }),
 };
-type GetUsersQuery = z.infer<typeof getUsers.query>;
 
 const getUser = {
   params: z.object({
@@ -52,4 +49,3 @@ const deleteUser = {
 };
 
 export { createUser, getUsers, getUser, updateUser, deleteUser };
-export type { CreateUserBody, GetUsersQuery };

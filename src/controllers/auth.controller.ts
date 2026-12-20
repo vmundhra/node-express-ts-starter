@@ -1,27 +1,21 @@
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import httpStatus from 'http-status';
 
 import { authService, userService, tokenService, emailService } from '../services';
-import type {
-  RegisterUserBody,
-  LoginUserBody,
-  LogoutUserBody,
-  RefreshTokensBody,
-  ForgotPasswordBody,
-  ResetPasswordRequest,
-} from '../validations';
-import { type AuthenticatedRequest } from '../middlewares/auth';
+import type * as authValidation from '../validations/auth.validation';
+import type { AuthenticatedRequest } from '../middlewares/auth';
+import type { ValidatedRequest } from '../types';
 import ApiError from '../utils/ApiError';
 
 // Register handler
-const register = async (req: { body: RegisterUserBody }, res: Response): Promise<void> => {
+const register = async (req: ValidatedRequest<typeof authValidation.register>, res: Response): Promise<void> => {
   const user = await userService.createUser(req.body);
   const tokens = await tokenService.generateAuthTokens(user);
   res.status(httpStatus.CREATED).send({ user, tokens });
 };
 
 // Login handler
-const login = async (req: { body: LoginUserBody }, res: Response): Promise<void> => {
+const login = async (req: ValidatedRequest<typeof authValidation.login>, res: Response): Promise<void> => {
   const { email, password } = req.body;
   const user = await authService.loginUserWithEmailAndPassword(email, password);
   const tokens = await tokenService.generateAuthTokens(user);
@@ -29,31 +23,27 @@ const login = async (req: { body: LoginUserBody }, res: Response): Promise<void>
 };
 
 // Logout handler
-const logout = async (req: { body: LogoutUserBody }, res: Response): Promise<void> => {
+const logout = async (req: ValidatedRequest<typeof authValidation.logout>, res: Response): Promise<void> => {
   await authService.logout(req.body.refreshToken);
   res.status(httpStatus.NO_CONTENT).send();
 };
 
 // Refresh tokens handler
-const refreshTokens = async (req: { body: RefreshTokensBody }, res: Response): Promise<void> => {
+const refreshTokens = async (req: ValidatedRequest<typeof authValidation.refreshTokens>, res: Response): Promise<void> => {
   const tokens = await authService.refreshAuth(req.body.refreshToken);
   res.send({ ...tokens });
 };
 
 // Forgot password handler
-const forgotPassword = async (req: { body: ForgotPasswordBody }, res: Response): Promise<void> => {
+const forgotPassword = async (req: ValidatedRequest<typeof authValidation.forgotPassword>, res: Response): Promise<void> => {
   const resetPasswordToken = await tokenService.generateResetPasswordToken(req.body.email);
   await emailService.sendResetPasswordEmail(req.body.email, resetPasswordToken);
   res.status(httpStatus.NO_CONTENT).send();
 };
 
 // Reset password handler
-const resetPassword = async (
-  req: { query: ResetPasswordRequest['query']; body: ResetPasswordRequest['body'] },
-  res: Response,
-): Promise<void> => {
-  const token = req.query.token;
-  await authService.resetPassword(token, req.body.password);
+const resetPassword = async (req: ValidatedRequest<typeof authValidation.resetPassword>, res: Response): Promise<void> => {
+  await authService.resetPassword(req.query.token, req.body.password);
   res.status(httpStatus.NO_CONTENT).send();
 };
 
@@ -70,9 +60,8 @@ const sendVerificationEmail = async (req: AuthenticatedRequest, res: Response): 
 };
 
 // Verify email handler
-const verifyEmail = async (req: Request, res: Response): Promise<void> => {
-  const token = req.query.token as string;
-  await authService.verifyEmail(token);
+const verifyEmail = async (req: ValidatedRequest<typeof authValidation.verifyEmail>, res: Response): Promise<void> => {
+  await authService.verifyEmail(req.query.token);
   res.status(httpStatus.NO_CONTENT).send();
 };
 

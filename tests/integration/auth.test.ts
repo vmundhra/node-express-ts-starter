@@ -31,7 +31,7 @@ describe('Auth routes', () => {
   });
 
   describe('POST /v1/auth/register', () => {
-    let newUser: { name: string; email: string; password: string };
+    let newUser: { name: string; email: string; password: string; };
     beforeEach(() => {
       newUser = {
         name: faker.person.fullName(),
@@ -201,8 +201,9 @@ describe('Auth routes', () => {
       expect(dbRefreshTokenCount).toBe(1);
     });
 
-    test('should return 400 error if refresh token is missing from request body', async () => {
+    test('should return 400 error if refresh token is missing from request body or is invalid JWT structure', async () => {
       await request(app).post('/v1/auth/refresh-tokens').send().expect(httpStatus.BAD_REQUEST);
+      await request(app).post('/v1/auth/refresh-tokens').send({ refreshToken: 'invalidJWT' }).expect(httpStatus.BAD_REQUEST);
     });
 
     test('should return 401 error if refresh token is signed using an invalid secret', async () => {
@@ -450,10 +451,11 @@ describe('Auth routes', () => {
       expect(dbVerifyEmailToken).toBe(0);
     });
 
-    test('should return 400 if verify email token is missing', async () => {
+    test('should return 400 if verify email token is missing or is an invalid JWT structure', async () => {
       await insertUsers([userOne]);
 
       await request(app).post('/v1/auth/verify-email').send().expect(httpStatus.BAD_REQUEST);
+      await request(app).post('/v1/auth/verify-email').send({ token: 'invalid-token' }).expect(httpStatus.BAD_REQUEST);
     });
 
     test('should return 401 if verify email token is blacklisted', async () => {
