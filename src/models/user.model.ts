@@ -1,8 +1,9 @@
 import mongoose, { type HydratedDocument, Model, Schema } from 'mongoose';
 import bcrypt from 'bcryptjs';
 
-import { toJSON, paginate, type PaginatedResult } from './plugins'; // Imported from plugin file
+import { toJSON, paginate } from './plugins'; // Imported from plugin file
 import { roles } from '../config/roles';
+import type { PaginatedResult, PaginationOptions } from '../types';
 
 // =========================================================================
 // 1. TYPE ARCHITECTURE
@@ -41,33 +42,12 @@ export type UserDocument = HydratedDocument<
 >;
 
 /**
- * The clean shape sent over the wire to API clients.
- * Matches  toJSON test logic exactly: strips password, __v, createdAt, and updatedAt.
- * Replaces _id with string id.
- */
-export interface UserJSON {
-  id: string;
-  name: string;
-  email: string;
-  role: (typeof roles)[number];
-  isEmailVerified: boolean;
-}
-
-/**
  * Static methods accessible directly via `User.<method>()`.
  * Safely inherits the dynamic generic shape from paginate plugin.
  */
 interface UserModel extends Model<UserRawAttrs, unknown, UserMethods, UserDocument> {
-  isEmailTaken(email: string, excludeUserId?: mongoose.Types.ObjectId): Promise<boolean>;
-  paginate(
-    filter: mongoose.QueryFilter<UserRawAttrs>,
-    options: {
-      page?: number;
-      limit?: number;
-      sortBy?: string;
-      populate?: string;
-    },
-  ): Promise<PaginatedResult<UserDocument>>;
+  isEmailTaken(email: string, excludeUserId?: string | mongoose.Types.ObjectId): Promise<boolean>;
+  paginate(filter: mongoose.QueryFilter<UserRawAttrs>, options: PaginationOptions): Promise<PaginatedResult<UserDocument>>;
 }
 
 // =========================================================================
@@ -111,13 +91,16 @@ userSchema.plugin(toJSON);
 userSchema.plugin(paginate);
 
 // Statics
-userSchema.static('isEmailTaken', async function (email: string, excludeUserId?: mongoose.Types.ObjectId): Promise<boolean> {
-  const filter: Record<string, unknown> = { email };
-  if (excludeUserId) {
-    filter._id = { $ne: excludeUserId };
-  }
-  return (await this.findOne(filter)) !== null;
-});
+userSchema.static(
+  'isEmailTaken',
+  async function (email: string, excludeUserId?: string | mongoose.Types.ObjectId): Promise<boolean> {
+    const filter: Record<string, unknown> = { email };
+    if (excludeUserId) {
+      filter._id = { $ne: excludeUserId };
+    }
+    return (await this.findOne(filter)) !== null;
+  },
+);
 
 // Methods
 userSchema.method('isPasswordMatch', async function (password: string): Promise<boolean> {

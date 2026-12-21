@@ -1,45 +1,31 @@
 import * as tokenService from './token.service';
 import * as userService from './user.service';
-import Token from '../models/token.model';
 import ServiceError from '../utils/ServiceError';
 import { tokenTypes } from '../config/tokens';
 import { errorTypes } from '../config/errors';
-import type { UserDocument } from '../models';
+import type { AuthTokens, UserDto } from '../types';
 
-const loginUserWithEmailAndPassword = async (email: string, password: string): Promise<UserDocument> => {
-  const user = await userService.getUserByEmail(email);
-  if (!user || !(await user.isPasswordMatch(password))) {
+const loginUserWithEmailAndPassword = async (email: string, password: string): Promise<UserDto> => {
+  const user = await userService.verifyUserCredentials(email, password);
+  if (!user) {
     throw new ServiceError(errorTypes.UNAUTHORIZED, 'Incorrect email or password');
   }
   return user;
 };
 
 const logout = async (refreshToken: string): Promise<void> => {
-  const refreshTokenDoc = await Token.findOne({
-    token: refreshToken,
-    type: tokenTypes.REFRESH,
-    blacklisted: false,
-  });
-  if (!refreshTokenDoc) {
-    throw new ServiceError(errorTypes.NOT_FOUND, 'Not found');
-  }
-  await refreshTokenDoc.deleteOne();
+  await tokenService.revokeToken(refreshToken, tokenTypes.REFRESH);
 };
 
-const refreshAuth = async (
-  refreshToken: string,
-): Promise<{
-  access: { token: string; expires: Date };
-  refresh: { token: string; expires: Date };
-}> => {
+const refreshAuth = async (refreshToken: string): Promise<AuthTokens> => {
   try {
-    const refreshTokenDoc = await tokenService.verifyToken(refreshToken, tokenTypes.REFRESH);
-    const user = await userService.getUserById(refreshTokenDoc.user.toString());
+    const refreshTokenDto = await tokenService.verifyToken(refreshToken, tokenTypes.REFRESH);
+    const user = await userService.getUserById(refreshTokenDto.userId);
     if (!user) {
       throw new Error();
     }
-    await refreshTokenDoc.deleteOne();
-    return await tokenService.generateAuthTokens(user);
+    await tokenService.deleteTokenById(refreshTokenDto.id);
+    return await tokenService.generateAuthTokens(user.id);
   } catch {
     throw new ServiceError(errorTypes.UNAUTHORIZED, 'Please authenticate');
   }
@@ -47,13 +33,13 @@ const refreshAuth = async (
 
 const resetPassword = async (resetPasswordToken: string, newPassword: string): Promise<void> => {
   try {
-    const resetPasswordTokenDoc = await tokenService.verifyToken(resetPasswordToken, tokenTypes.RESET_PASSWORD);
-    const user = await userService.getUserById(resetPasswordTokenDoc.user.toString());
+    const resetPasswordTokenDto = await tokenService.verifyToken(resetPasswordToken, tokenTypes.RESET_PASSWORD);
+    const user = await userService.getUserById(resetPasswordTokenDto.userId);
     if (!user) {
       throw new Error();
     }
     await userService.updateUserById(user.id, { password: newPassword });
-    await Token.deleteMany({ user: user.id, type: tokenTypes.RESET_PASSWORD });
+    await tokenService.deleteUserTokens(user.id, tokenTypes.RESET_PASSWORD);
   } catch {
     throw new ServiceError(errorTypes.UNAUTHORIZED, 'Password reset failed');
   }
@@ -61,12 +47,12 @@ const resetPassword = async (resetPasswordToken: string, newPassword: string): P
 
 const verifyEmail = async (verifyEmailToken: string): Promise<void> => {
   try {
-    const verifyEmailTokenDoc = await tokenService.verifyToken(verifyEmailToken, tokenTypes.VERIFY_EMAIL);
-    const user = await userService.getUserById(verifyEmailTokenDoc.user.toString());
+    const verifyEmailTokenDto = await tokenService.verifyToken(verifyEmailToken, tokenTypes.VERIFY_EMAIL);
+    const user = await userService.getUserById(verifyEmailTokenDto.userId);
     if (!user) {
       throw new Error();
     }
-    await Token.deleteMany({ user: user.id, type: tokenTypes.VERIFY_EMAIL });
+    await tokenService.deleteUserTokens(user.id, tokenTypes.VERIFY_EMAIL);
     await userService.updateUserById(user.id, { isEmailVerified: true });
   } catch {
     throw new ServiceError(errorTypes.UNAUTHORIZED, 'Email verification failed');

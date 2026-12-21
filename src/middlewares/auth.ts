@@ -5,16 +5,19 @@ import { jwtVerify, type JWTPayload } from 'jose';
 import ApiError from '../utils/ApiError';
 import config from '../config/config';
 import { roleRights } from '../config/roles';
-import { User, type UserDocument } from '../models';
+import { userService } from '../services';
 import { tokenTypes } from '../config/tokens';
+import type { AuthenticatedRequest } from '../types';
 
 const secretKey = new TextEncoder().encode(config.jwt.secret);
 
-export type AuthenticatedRequest<T extends Request = Request> = T & {
-  user?: UserDocument;
-};
+interface VerifiedAccessTokenPayload extends JWTPayload {
+  sub: string;
+  type: string;
+  exp: number;
+}
 
-const verifyToken = async (token: string): Promise<JWTPayload> => {
+const verifyToken = async (token: string): Promise<VerifiedAccessTokenPayload> => {
   const { payload } = await jwtVerify(token, secretKey, {
     algorithms: ['HS256'],
   });
@@ -28,7 +31,12 @@ const verifyToken = async (token: string): Promise<JWTPayload> => {
     throw new Error('Invalid token payload');
   }
 
-  return payload;
+  return {
+    ...payload,
+    sub: payload.sub,
+    type: payload.type,
+    exp: payload.exp,
+  };
 };
 
 const extractToken = (req: Request): string | null => {
@@ -44,7 +52,7 @@ const authenticateRequest = async (req: Request, requiredRights: string[]): Prom
     throw new ApiError(httpStatus.UNAUTHORIZED, 'Please authenticate');
   }
 
-  let payload: JWTPayload;
+  let payload: VerifiedAccessTokenPayload;
 
   try {
     payload = await verifyToken(token);
@@ -56,7 +64,7 @@ const authenticateRequest = async (req: Request, requiredRights: string[]): Prom
     throw new ApiError(httpStatus.UNAUTHORIZED, 'Please authenticate');
   }
 
-  const user = await User.findById(payload.sub);
+  const user = await userService.getUserById(payload.sub);
   if (!user) {
     throw new ApiError(httpStatus.UNAUTHORIZED, 'Please authenticate');
   }
@@ -75,13 +83,13 @@ const authenticateRequest = async (req: Request, requiredRights: string[]): Prom
 
 const auth =
   (...requiredRights: string[]) =>
-    async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
-      try {
-        await authenticateRequest(req, requiredRights);
-        next();
-      } catch (error) {
-        next(error);
-      }
-    };
+  async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+    try {
+      await authenticateRequest(req, requiredRights);
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
 
 export default auth;

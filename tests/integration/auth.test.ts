@@ -13,13 +13,13 @@ import auth from '../../src/middlewares/auth';
 import { tokenService, emailService } from '../../src/services';
 import ApiError from '../../src/utils/ApiError';
 import setupTestDB from '../utils/setupTestDB';
-import { User, Token, type UserDocument } from '../../src/models';
+import { User, Token } from '../../src/models';
+import type { AuthenticatedRequest, UserDto } from '../../src/types';
 import { roleRights } from '../../src/config/roles';
 import { tokenTypes } from '../../src/config/tokens';
 import { userOne, admin, insertUsers } from '../fixtures/user.fixture';
 import { getUserOneAccessToken, getAdminAccessToken } from '../fixtures/token.fixture';
 import { authController } from '../../src/controllers/auth.controller';
-import { type AuthenticatedRequest } from '../../src/middlewares/auth';
 
 setupTestDB();
 
@@ -542,11 +542,11 @@ describe('Auth middleware', () => {
 
     await auth()(req, httpMocks.createResponse(), next);
 
-    const authenticatedUser = req.user as UserDocument | undefined;
+    const authenticatedUser = req.user as UserDto | undefined;
 
     expect(next).toHaveBeenCalledWith();
     expect(authenticatedUser).toBeDefined();
-    expect(authenticatedUser?._id).toEqual(userOne._id);
+    expect(authenticatedUser?.id).toEqual(userOne._id.toHexString());
   });
 
   test('should call next with unauthorized error if access token is not found in header', async () => {

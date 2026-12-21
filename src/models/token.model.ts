@@ -30,19 +30,6 @@ export type TokenDocument = HydratedDocument<
   }
 >;
 
-/**
- * The clean shape sent over the wire to API clients.
- * Matches the toJSON plugin transform: removes timestamps and replaces _id with id.
- */
-export interface TokenJSON {
-  id: string;
-  token: string;
-  user: string;
-  type: TokenType;
-  expires: Date;
-  blacklisted: boolean;
-}
-
 type TokenModel = Model<TokenRawAttrs, unknown, unknown, unknown, TokenDocument>;
 
 // =========================================================================
