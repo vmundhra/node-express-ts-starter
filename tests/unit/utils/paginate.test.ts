@@ -1,11 +1,53 @@
-import mongoose from 'mongoose';
+import mongoose, { Schema } from 'mongoose';
 
-import setupTestDB from '../../../utils/setupTestDB';
-import { paginate } from '../../../../src/models/plugins';
-import type { PaginatedResult } from '../../../../src/types';
+import setupTestDB from '../../utils/setupTestDB';
+import paginate from '../../../src/utils/paginate';
 
-interface PaginateCapable<T> {
-  paginate(filter?: Record<string, unknown>, options?: Record<string, unknown>): Promise<PaginatedResult<T>>;
+const projectSchema = Schema.create({
+  name: {
+    type: String,
+    required: true,
+  },
+});
+
+projectSchema.virtual('tasks', {
+  ref: 'Task',
+  localField: '_id',
+  foreignField: 'project',
+});
+
+const Project = mongoose.model('Project', projectSchema);
+
+const taskSchema = Schema.create({
+  name: {
+    type: String,
+    required: true,
+  },
+  project: {
+    type: Schema.Types.ObjectId,
+    ref: 'Project',
+    required: true,
+  },
+});
+
+const Task = mongoose.model('Task', taskSchema);
+
+/* for deep populate test */
+
+interface IndustryDoc {
+  _id: mongoose.Types.ObjectId;
+  name: string;
+}
+
+interface CompanyDoc {
+  _id: mongoose.Types.ObjectId;
+  name: string;
+  industry: mongoose.Types.ObjectId;
+}
+
+interface ProgramDoc {
+  _id: mongoose.Types.ObjectId;
+  title: string;
 }
 
 interface ProjectDoc {
@@ -19,103 +61,50 @@ interface TaskDoc {
   project: mongoose.Types.ObjectId;
 }
 
-const asPaginate = <T>(model: unknown): PaginateCapable<T> => model as PaginateCapable<T>;
-
-const projectSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: true,
-  },
-});
-
-projectSchema.virtual('tasks', {
-  ref: 'Task',
-  localField: '_id',
-  foreignField: 'project',
-});
-
-projectSchema.plugin(paginate);
-const Project = mongoose.model('Project', projectSchema);
-
-const taskSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: true,
-  },
-  project: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Project',
-    required: true,
-  },
-});
-
-taskSchema.plugin(paginate);
-const Task = mongoose.model('Task', taskSchema);
-
-/* for depp populate test */
-
-interface IndustryDoc {
-  _id: mongoose.Types.ObjectId;
-  name: string;
-}
-
-interface CompanyDoc {
-  _id: mongoose.Types.ObjectId;
-  name: string;
-  industry: mongoose.Types.ObjectId;
-}
-
-interface UserDoc {
-  _id: mongoose.Types.ObjectId;
-  name: string;
-  company: mongoose.Types.ObjectId;
-}
-
-interface PersonDoc {
-  _id: mongoose.Types.ObjectId;
-  name: string;
-  company: mongoose.Types.ObjectId;
-  program: mongoose.Types.ObjectId;
-}
-
-interface ProgramDoc {
-  _id: mongoose.Types.ObjectId;
-  title: string;
-}
-
 // Create structural schemas for our relationships
-const industrySchema = new mongoose.Schema({ name: String });
+const industrySchema = Schema.create({ name: String });
 const Industry = mongoose.model('Industry', industrySchema);
 
-const companySchema = new mongoose.Schema({
+const companySchema = Schema.create({
   name: String,
-  industry: { type: mongoose.Types.ObjectId, ref: 'Industry' },
+  industry: { type: Schema.Types.ObjectId, ref: 'Industry' },
 });
 const Company = mongoose.model('Company', companySchema);
 
-const userSchema = new mongoose.Schema({
+const userSchema = Schema.create({
   name: String,
-  company: { type: mongoose.Types.ObjectId, ref: 'Company' },
+  company: { type: Schema.Types.ObjectId, ref: 'Company' },
 });
-// Apply the plugin to the subject schema
-userSchema.plugin(paginate);
 const User = mongoose.model('User', userSchema);
 
 // Arrange: Create a second independent lookup field rule to test multi-path parsing
-const programSchema = new mongoose.Schema({ title: String });
+const programSchema = Schema.create({ title: String });
 const Program = mongoose.model('Program', programSchema);
 
-const personSchema = new mongoose.Schema({
+const personSchema = Schema.create({
   name: String,
-  company: { type: mongoose.Types.ObjectId, ref: 'Company' },
-  program: { type: mongoose.Types.ObjectId, ref: 'Program' },
+  company: { type: Schema.Types.ObjectId, ref: 'Company' },
+  program: { type: Schema.Types.ObjectId, ref: 'Program' },
 });
-personSchema.plugin(paginate);
 const Person = mongoose.model('Person', personSchema);
 
 setupTestDB();
 
-describe('paginate plugin', () => {
+describe('paginate helper', () => {
+  describe('default options', () => {
+    test('should use default pagination options when options are omitted', async () => {
+      await Project.create({ name: 'Project One' });
+
+      const result = await paginate(Project, {});
+
+      expect(result.items).toHaveLength(1);
+      expect(result.page).toBe(1);
+      expect(result.limit).toBe(10);
+      expect(result.totalPages).toBe(1);
+      expect(result.totalItems).toBe(1);
+    });
+  });
+
   describe('populate option', () => {
     test('should populate the specified data fields', async () => {
       const project = await Project.create({ name: 'Project One' });
@@ -124,8 +113,8 @@ describe('paginate plugin', () => {
         project: project._id,
       });
 
-      const taskPages = await asPaginate<TaskDoc>(Task).paginate({ _id: task._id }, { populate: 'project' });
-      const firstTask = taskPages.items[0] as TaskDoc & { project: ProjectDoc };
+      const taskPages = await paginate(Task, { _id: task._id }, { populate: 'project' });
+      const firstTask = taskPages.items[0] as unknown as TaskDoc & { project: ProjectDoc };
 
       expect(taskPages.items).toHaveLength(1);
       expect(firstTask.project).toHaveProperty('_id', project._id);
@@ -138,11 +127,8 @@ describe('paginate plugin', () => {
         project: project._id,
       });
 
-      const projectPages = await asPaginate<ProjectDoc>(Project).paginate(
-        { _id: project._id },
-        { populate: 'tasks.project' },
-      );
-      const firstProject = projectPages.items[0] as ProjectDoc & {
+      const projectPages = await paginate(Project, { _id: project._id }, { populate: 'tasks.project' });
+      const firstProject = projectPages.items[0] as unknown as ProjectDoc & {
         tasks: (TaskDoc & { project: ProjectDoc })[];
       };
       const { tasks } = firstProject;
@@ -167,9 +153,9 @@ describe('paginate plugin', () => {
       });
 
       // Act: Trigger pagination request using a dot-notated populate path
-      // This tells the plugin to populate 'company', and then populate 'industry' inside that company
-      const userPages = await asPaginate<UserDoc>(User).paginate({}, { populate: 'company.industry' });
-      const targetUser = userPages.items[0] as UserDoc & {
+      // This tells the helper to populate 'company', and then populate 'industry' inside that company
+      const userPages = await paginate(User, {}, { populate: 'company.industry' });
+      const targetUser = userPages.items[0] as unknown as {
         company: CompanyDoc & { industry: IndustryDoc };
       };
 
@@ -199,13 +185,11 @@ describe('paginate plugin', () => {
       });
 
       // Act: Send two paths separated by a comma (one deep nested, one shallow)
-      // const result = await Person.paginate({}, { populate: 'company.industry,program' });
-      const result = await asPaginate<PersonDoc>(Person).paginate({}, { populate: 'company.industry,program' });
+      const result = await paginate(Person, {}, { populate: 'company.industry,program' });
 
       // Assert: Verify both query contexts successfully hydrated
-      const person = result.items[0] as PersonDoc & {
+      const person = result.items[0] as unknown as {
         company: CompanyDoc & { industry: IndustryDoc };
-      } & {
         program: ProgramDoc;
       };
       expect(person.company.industry.name).toBe('AI');
