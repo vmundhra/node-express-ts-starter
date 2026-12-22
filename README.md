@@ -54,13 +54,14 @@ cp .env.example .env
 - [Commands](#commands)
 - [Environment Variables](#environment-variables)
 - [Project Structure](#project-structure)
+- [Types & Data Flow](#types--data-flow)
 - [API Documentation](#api-documentation)
 - [Error Handling](#error-handling)
 - [Validation](#validation)
 - [Authentication](#authentication)
 - [Authorization](#authorization)
 - [Logging](#logging)
-- [Custom Mongoose Plugins](#custom-mongoose-plugins)
+- [Custom Mongoose Plugin](#custom-mongoose-plugin)
 - [Linting](#linting)
 - [Contributing](#contributing)
 
@@ -179,16 +180,69 @@ FRONTEND_URL=http://localhost:8000
 ```
 src\
  |--config\         # Environment variables and configuration related things
- |--controllers\    # Route controllers (controller layer)
+ |--controllers\    # Route controllers (HTTP layer)
  |--docs\           # Swagger files
- |--middlewares\    # Custom express middlewares
- |--models\         # Mongoose models (data layer)
+ |--middlewares\    # Custom Express middlewares
+ |--models\         # Mongoose models & DB document types (data layer)
  |--routes\         # Routes
- |--services\       # Business logic (service layer)
+ |--services\       # Business logic & DB-to-DTO mapping (service layer)
+ |--types\          # Shared TypeScript DTOs, service input types, pagination & Express request types
  |--utils\          # Utility classes and functions
- |--validations\    # Request data validation schemas
+ |--validations\    # Route-level Zod request validation schemas
  |--app.ts          # Express app
  |--index.ts        # App entry point
+```
+
+## Types & Data Flow
+
+This starter keeps **HTTP validation**, **service contracts**, and **MongoDB/Mongoose models** cleanly separated so each layer is easy to read, test, and change:
+
+```text
+HTTP Request
+  └──▶ validate middleware (src/validations)   # Validates & parses params, query, body with Zod
+         └──▶ Controller (src/controllers)     # Uses ValidatedRequest / AuthenticatedRequest
+                └──▶ Service (src/services)    # Accepts plain input types, returns plain DTOs
+                       └──▶ Model (src/models) # Uses Mongoose schemas & documents internally
+```
+
+### Where do types live?
+
+| Folder | What goes here | Example |
+| :--- | :--- | :--- |
+| `src/models/` | Mongoose schemas and DB-only document types (`*RawAttrs`, `*Document`). **Only imported inside `src/models/` and `src/services/`.** | `UserDocument`, `TokenDocument` |
+| `src/types/` | Plain TypeScript types shared across layers: output DTOs, service inputs, pagination, and Express request helpers. | `UserDto`, `CreateUserInput`, `UpdateUserInput`, `UserFilter`, `TokenDto`, `AuthTokens`, `PaginatedResult`, `ValidatedRequest`, `AuthenticatedRequest` |
+| `src/validations/` | Route-level Zod schemas for `params`, `query`, and `body`. | `userValidation.createUser`, `authValidation.register` |
+
+### Why services return DTOs instead of Mongoose documents
+
+Mongoose documents (`UserDocument`, `TokenDocument`) carry database methods (`.save()`, `.deleteOne()`), internal metadata (`_id`, `__v`), and sensitive fields like the hashed `password`.
+
+Instead of relying on hidden `toJSON` hooks, each service converts Mongoose documents into plain objects before returning (for example, `toUserDto` in `src/services/user.service.ts`):
+
+```ts
+const toUserDto = (user: UserDocument): UserDto => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  isEmailVerified: user.isEmailVerified,
+});
+```
+
+This guarantees at both **compile time** and **runtime** that:
+- `password` hashes and Mongoose internals never leave the service layer.
+- Controllers, middlewares (`req.user`), and API responses work with simple, predictable plain objects.
+- You never need to mock Mongoose documents when testing controllers or callers.
+
+### How a controller connects to a service
+
+Because TypeScript is structurally typed, validated request data (`req.body`, `req.query`) passes directly into service input types without extra casts:
+
+```ts
+const createUser = async (req: ValidatedRequest<typeof userValidation.createUser>, res: Response): Promise<void> => {
+  const user = await userService.createUser(req.body); // returns UserDto
+  res.status(httpStatus.CREATED).send(user);
+};
 ```
 
 ## API Documentation
@@ -243,12 +297,12 @@ The app has two utility ApiError and ServiceError classes to which you can attac
 
 For example, if you are trying to get a user from the DB who is not found, and you want to send a 404 error, the code should look something like:
 
-```javascript
+```ts
 import ServiceError from '../utils/ServiceError';
 import { User } from '../models';
 import { errorTypes } from '../config/errors';
 
-const getUser = async (userId) => {
+const getUser = async (userId: string) => {
   const user = await User.findById(userId);
   if (!user) {
     throw new ServiceError(errorTypes.NOT_FOUND, 'User not found');
@@ -260,9 +314,9 @@ const getUser = async (userId) => {
 
 Request data is validated using [Zod](https://zod.dev/). Check the [documentation](https://zod.dev/api/) for more details on how to write Zod validation schemas.
 
-The validation schemas are defined in the `src/validations` directory and are used in the routes by providing them as parameters to the `validate` middleware.
+The validation schemas are defined in the `src/validations` directory and are passed to the `validate` middleware in your routes:
 
-```javascript
+```ts
 import { Router } from 'express';
 import validate from '../../middlewares/validate';
 import * as userValidation from '../../validations/user.validation';
@@ -272,6 +326,8 @@ const router = Router();
 
 router.post('/users', validate(userValidation.createUser), userController.createUser);
 ```
+
+In your controller, type `req` with `ValidatedRequest<typeof userValidation.createUser>` (from `src/types`) to get automatic TypeScript types for `req.params`, `req.query`, and `req.body`.
 
 ## Authentication
 
@@ -346,55 +402,52 @@ This app uses pm2 in production mode, which is already configured to store the l
 
 Note: API request information (request url, response code, timestamp, etc.) are also automatically logged (using [morgan](https://github.com/expressjs/morgan)).
 
-## Custom Mongoose Plugins
+## Custom Mongoose Plugin
 
-The app also contains 2 custom mongoose plugins that you can attach to any mongoose model schema. You can find the plugins in `src/models/plugins`.
+The app includes a custom Mongoose plugin for pagination in `src/models/plugins`.
 
-```javascript
-import mongoose from 'mongoose';
-import { toJSON, paginate } from './plugins';
+```ts
+import mongoose, { Schema } from 'mongoose';
+import { paginate } from './plugins';
 
-const userSchema = mongoose.Schema({/* schema definition here */}, { timestamps: true });
+const userSchema = new Schema({/* schema definition here */}, { timestamps: true });
 
-userSchema.plugin(toJSON);
 userSchema.plugin(paginate);
 
 const User = mongoose.model('User', userSchema);
 ```
 
-### toJSON
-
-The toJSON plugin applies the following changes in the toJSON transform call:
-
-- removes \_\_v, createdAt, updatedAt, and any schema path that has private: true
-- replaces \_id with id
+*(API response shaping — such as stripping `password` and exposing `id` instead of `_id` — is handled explicitly by DTO mappers like `toUserDto` in the service layer rather than a Mongoose `toJSON` plugin.)*
 
 ### paginate
 
-The paginate plugin adds the `paginate` static method to the mongoose schema.
+The paginate plugin adds the `paginate` static method to the Mongoose schema.
 
-Adding this plugin to the `User` model schema will allow you to do the following:
+Adding this plugin to the `User` model schema allows your service to paginate queries and map results to DTOs:
 
-```javascript
-const queryUsers = async (filter, options) => {
-  const users = await User.paginate(filter, options);
-  return users;
+```ts
+const queryUsers = async (filter: UserFilter, options: PaginationOptions): Promise<PaginatedResult<UserDto>> => {
+  const result = await User.paginate(filter, options);
+  return {
+    ...result,
+    items: result.items.map(toUserDto),
+  };
 };
 ```
 
-The `filter` param is a regular mongo filter.
+The `filter` param is a Mongo filter (typed as `UserFilter` at the service boundary).
 
 The `options` param can have the following (optional) fields:
 
-```javascript
-const options = {
+```ts
+const options: PaginationOptions = {
   sortBy: 'name:desc', // sort order
   limit: 5, // maximum items per page
   page: 2, // page number
 };
 ```
 
-The plugin also supports sorting by multiple criteria (separated by a comma): `sortBy: name:desc,role:asc`
+The plugin also supports sorting by multiple criteria (separated by a comma): `sortBy: 'name:desc,role:asc'`
 
 The `paginate` method returns a Promise, which fulfills with an object having the following properties:
 
@@ -412,7 +465,7 @@ The `paginate` method returns a Promise, which fulfills with an object having th
 
 Linting is done using [ESLint/typescript-eslint](https://typescript-eslint.io/) and [Prettier](https://prettier.io).
 
-In this app, ESLint is configured to follow the [typescript-eslint recommended type-checked rules](https://typescript-eslint.io/users/configs) with some modifications. It also extends [eslint-config-prettier](https://github.com/prettier/eslint-config-prettier) to turn off all rules that are unnecessary or might conflict with Prettier.
+In this app, ESLint is configured to follow the [typescript-eslint strict and stylistic type-checked rules](https://typescript-eslint.io/users/configs) with some modifications. It also extends [eslint-config-prettier](https://github.com/prettier/eslint-config-prettier) to turn off all rules that are unnecessary or might conflict with Prettier.
 
 To modify the ESLint configuration, update the `eslint.config.mjs` file. To modify the Prettier configuration, update the `.prettierrc.json` file.
 
