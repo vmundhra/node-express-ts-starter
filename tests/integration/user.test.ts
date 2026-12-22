@@ -644,5 +644,32 @@ describe('User routes', () => {
         .send(updateBody)
         .expect(httpStatus.BAD_REQUEST);
     });
+
+    test('should return 400 if update body is empty', async () => {
+      await insertUsers([userOne]);
+
+      await request(app)
+        .patch(`/v1/users/${userOne._id.toHexString()}`)
+        .set('Authorization', `Bearer ${userOneAccessToken}`)
+        .send({})
+        .expect(httpStatus.BAD_REQUEST);
+    });
+
+    test('should ignore isEmailVerified field on HTTP user updates', async () => {
+      await insertUsers([userOne]);
+      const updatedName = faker.person.fullName();
+
+      const res = await request(app)
+        .patch(`/v1/users/${userOne._id.toHexString()}`)
+        .set('Authorization', `Bearer ${userOneAccessToken}`)
+        .send({ name: updatedName, isEmailVerified: true })
+        .expect(httpStatus.OK);
+
+      expect(res.body.name).toBe(updatedName);
+      expect(res.body.isEmailVerified).toBe(false);
+
+      const dbUser = await User.findById(userOne._id).orFail();
+      expect(dbUser.isEmailVerified).toBe(false);
+    });
   });
 });
