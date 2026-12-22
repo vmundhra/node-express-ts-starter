@@ -8,17 +8,16 @@ import { Token, type TokenDocument } from '../models';
 import ServiceError from '../utils/ServiceError';
 import { tokenTypes, type TokenType } from '../config/tokens';
 import { errorTypes } from '../config/errors';
-import { authTokensSchema, tokenDtoSchema, type AuthTokens, type TokenDto } from '../schemas';
+import type { AuthTokens, TokenDto } from '../types';
 
-const toTokenDto = (tokenDoc: TokenDocument): TokenDto =>
-  tokenDtoSchema.parse({
-    id: tokenDoc.id,
-    token: tokenDoc.token,
-    userId: tokenDoc.user.toString(),
-    type: tokenDoc.type,
-    expires: tokenDoc.expires,
-    blacklisted: tokenDoc.blacklisted,
-  });
+const toTokenDto = (tokenDoc: TokenDocument): TokenDto => ({
+  id: tokenDoc.id,
+  token: tokenDoc.token,
+  userId: tokenDoc.user.toString(),
+  type: tokenDoc.type,
+  expires: tokenDoc.expires,
+  blacklisted: tokenDoc.blacklisted,
+});
 
 const generateToken = async (
   userId: string,
@@ -99,7 +98,7 @@ const generateAuthTokens = async (userId: string): Promise<AuthTokens> => {
   const refreshToken = await generateToken(userId, refreshTokenExpires, tokenTypes.REFRESH);
   await saveToken(refreshToken, userId, refreshTokenExpires, tokenTypes.REFRESH);
 
-  return authTokensSchema.parse({
+  return {
     access: {
       token: accessToken,
       expires: accessTokenExpires,
@@ -108,7 +107,7 @@ const generateAuthTokens = async (userId: string): Promise<AuthTokens> => {
       token: refreshToken,
       expires: refreshTokenExpires,
     },
-  });
+  };
 };
 
 const generateResetPasswordToken = async (email: string): Promise<string> => {

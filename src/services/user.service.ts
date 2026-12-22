@@ -1,24 +1,16 @@
 import { User, type UserDocument } from '../models';
 import ServiceError from '../utils/ServiceError';
 import { errorTypes } from '../config/errors';
-import {
-  userDtoSchema,
-  type CreateUserInput,
-  type PaginatedResult,
-  type PaginationOptions,
-  type UpdateUserInput,
-  type UserDto,
-  type UserFilter,
-} from '../schemas';
+import type { CreateUserInput, PaginationOptions, UpdateUserInput, UserFilter } from '../schemas';
+import type { PaginatedResult, UserDto } from '../types';
 
-const toUserDto = (user: UserDocument): UserDto =>
-  userDtoSchema.parse({
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    isEmailVerified: user.isEmailVerified,
-  });
+const toUserDto = (user: UserDocument): UserDto => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  isEmailVerified: user.isEmailVerified,
+});
 
 const createUser = async (userBody: CreateUserInput): Promise<UserDto> => {
   if (await User.isEmailTaken(userBody.email)) {

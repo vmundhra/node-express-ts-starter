@@ -13,11 +13,3 @@ export const paginationQuerySchema = paginationOptionsSchema.extend({
 });
 
 export type PaginationOptions = z.infer<typeof paginationOptionsSchema>;
-
-export interface PaginatedResult<T> {
-  items: T[];
-  page: number;
-  limit: number;
-  totalPages: number;
-  totalItems: number;
-}

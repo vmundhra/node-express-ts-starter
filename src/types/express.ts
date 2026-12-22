@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import type { z } from 'zod';
 
-import type { UserDto } from '../schemas';
+import type { UserDto } from './user';
 
 export interface RequestValidationSchema {
   params?: z.ZodType;

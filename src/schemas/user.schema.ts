@@ -2,15 +2,6 @@ import { z } from 'zod';
 
 import { objectIdSchema, passwordSchema, roleSchema } from './common.schema';
 
-/** Public user representation across service, middleware, and API boundaries (never exposes password). */
-export const userDtoSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  email: z.email(),
-  role: roleSchema,
-  isEmailVerified: z.boolean(),
-});
-
 /** Input for creating a new user (registration or admin creation). */
 export const createUserInputSchema = z.object({
   name: z.string(),
@@ -37,7 +28,6 @@ export const userIdParamSchema = z.object({
   userId: objectIdSchema,
 });
 
-export type UserDto = z.infer<typeof userDtoSchema>;
 export type CreateUserInput = z.infer<typeof createUserInputSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserInputSchema>;
 export type UserFilter = z.infer<typeof userFilterSchema>;

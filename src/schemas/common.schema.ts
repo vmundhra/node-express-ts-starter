@@ -2,7 +2,6 @@ import { z } from 'zod';
 import mongoose from 'mongoose';
 
 import { roles } from '../config/roles';
-import { tokenTypes } from '../config/tokens';
 
 export const objectIdSchema = z.string().refine((val) => mongoose.isValidObjectId(val), {
   error: 'Must be a valid Mongo ID',
@@ -18,5 +17,3 @@ export const passwordSchema = z
 export const jwtTokenSchema = z.jwt({ alg: 'HS256' });
 
 export const roleSchema = z.enum(roles);
-
-export const tokenTypeSchema = z.enum(tokenTypes);

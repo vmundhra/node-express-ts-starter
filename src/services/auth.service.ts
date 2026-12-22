@@ -3,7 +3,7 @@ import * as userService from './user.service';
 import ServiceError from '../utils/ServiceError';
 import { tokenTypes } from '../config/tokens';
 import { errorTypes } from '../config/errors';
-import type { AuthTokens, UserDto } from '../schemas';
+import type { AuthTokens, UserDto } from '../types';
 
 const loginUserWithEmailAndPassword = async (email: string, password: string): Promise<UserDto> => {
   const user = await userService.verifyUserCredentials(email, password);

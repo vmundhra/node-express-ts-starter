@@ -1,6 +1,5 @@
 import mongoose, { type HydratedDocument, Model, Schema } from 'mongoose';
 
-import { toJSON } from './plugins';
 import { tokenTypes, type TokenType } from '../config/tokens';
 
 // =========================================================================
@@ -56,8 +55,6 @@ const tokenSchema = new Schema<TokenRawAttrs, TokenModel>(
     timestamps: true,
   },
 );
-
-tokenSchema.plugin(toJSON);
 
 const Token = mongoose.model<TokenRawAttrs, TokenModel>('Token', tokenSchema);
 
