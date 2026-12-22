@@ -3,14 +3,13 @@ import httpStatus from 'http-status';
 
 import { authService, userService, tokenService, emailService } from '../services';
 import type * as authValidation from '../validations/auth.validation';
-import type { AuthenticatedRequest } from '../middlewares/auth';
-import type { ValidatedRequest } from '../types';
+import type { AuthenticatedRequest, ValidatedRequest } from '../types';
 import ApiError from '../utils/ApiError';
 
 // Register handler
 const register = async (req: ValidatedRequest<typeof authValidation.register>, res: Response): Promise<void> => {
   const user = await userService.createUser(req.body);
-  const tokens = await tokenService.generateAuthTokens(user);
+  const tokens = await tokenService.generateAuthTokens(user.id);
   res.status(httpStatus.CREATED).send({ user, tokens });
 };
 
@@ -18,7 +17,7 @@ const register = async (req: ValidatedRequest<typeof authValidation.register>, r
 const login = async (req: ValidatedRequest<typeof authValidation.login>, res: Response): Promise<void> => {
   const { email, password } = req.body;
   const user = await authService.loginUserWithEmailAndPassword(email, password);
-  const tokens = await tokenService.generateAuthTokens(user);
+  const tokens = await tokenService.generateAuthTokens(user.id);
   res.send({ user, tokens });
 };
 
@@ -54,7 +53,7 @@ const sendVerificationEmail = async (req: AuthenticatedRequest, res: Response): 
   if (!user) {
     throw new ApiError(httpStatus.UNAUTHORIZED, 'Please authenticate');
   }
-  const verifyEmailToken = await tokenService.generateVerifyEmailToken(user);
+  const verifyEmailToken = await tokenService.generateVerifyEmailToken(user.id);
   await emailService.sendVerificationEmail(user.email, verifyEmailToken);
   res.status(httpStatus.NO_CONTENT).send();
 };

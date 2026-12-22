@@ -1,1 +1,1 @@
-export type { RequestValidationSchema, TypedRequest, ValidatedRequest } from './express';
+export type { AuthenticatedRequest, RequestValidationSchema, TypedRequest, ValidatedRequest } from './express';

@@ -1,49 +1,35 @@
-import { z } from 'zod';
-
-import { password, objectId } from './custom.validation';
+import {
+  createUserInputSchema,
+  paginationQuerySchema,
+  roleSchema,
+  updateUserInputSchema,
+  userFilterSchema,
+  userIdParamSchema,
+} from '../schemas';
 
 const createUser = {
-  body: z.object({
-    email: z.email(),
-    password,
-    name: z.string(),
-    role: z.enum(['user', 'admin']),
+  body: createUserInputSchema.extend({
+    role: roleSchema,
   }),
 };
 
 const getUsers = {
-  query: z.object({
-    name: z.string().exactOptional(),
-    role: z.enum(['user', 'admin']).exactOptional(),
-    sortBy: z.string().exactOptional(),
-    limit: z.coerce.number().int().positive().exactOptional(),
-    page: z.coerce.number().int().positive().exactOptional(),
-  }),
+  query: userFilterSchema.extend(paginationQuerySchema.omit({ populate: true }).shape),
 };
 
-const userId = z.object({
-  userId: objectId,
-});
-
 const getUser = {
-  params: userId,
+  params: userIdParamSchema,
 };
 
 const updateUser = {
-  params: userId,
-  body: z
-    .object({
-      email: z.email().exactOptional(),
-      password: password.exactOptional(),
-      name: z.string().exactOptional(),
-    })
-    .refine((data) => Object.keys(data).length > 0, {
-      error: 'At least one field must be provided',
-    }),
+  params: userIdParamSchema,
+  body: updateUserInputSchema.omit({ isEmailVerified: true }).refine((data) => Object.keys(data).length > 0, {
+    error: 'At least one field must be provided',
+  }),
 };
 
 const deleteUser = {
-  params: userId,
+  params: userIdParamSchema,
 };
 
 export { createUser, getUsers, getUser, updateUser, deleteUser };

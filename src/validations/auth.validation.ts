@@ -1,16 +1,9 @@
 import { z } from 'zod';
 
-import { password } from './custom.validation';
-
-// Validates the 3-part base64url JWT structure
-const token = z.jwt({ alg: 'HS256' });
+import { createUserInputSchema, jwtTokenSchema, passwordSchema } from '../schemas';
 
 const register = {
-  body: z.object({
-    email: z.email(),
-    password,
-    name: z.string(),
-  }),
+  body: createUserInputSchema.omit({ role: true }),
 };
 
 const login = {
@@ -22,13 +15,13 @@ const login = {
 
 const logout = {
   body: z.object({
-    refreshToken: token,
+    refreshToken: jwtTokenSchema,
   }),
 };
 
 const refreshTokens = {
   body: z.object({
-    refreshToken: token,
+    refreshToken: jwtTokenSchema,
   }),
 };
 
@@ -40,16 +33,16 @@ const forgotPassword = {
 
 const resetPassword = {
   query: z.object({
-    token,
+    token: jwtTokenSchema,
   }),
   body: z.object({
-    password,
+    password: passwordSchema,
   }),
 };
 
 const verifyEmail = {
   query: z.object({
-    token,
+    token: jwtTokenSchema,
   }),
 };
 

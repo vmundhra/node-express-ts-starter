@@ -6,7 +6,7 @@ const allRoles = {
 type Role = keyof typeof allRoles;
 type RoleRights = (typeof allRoles)[Role];
 
-const roles: Role[] = Object.keys(allRoles) as Role[];
+const roles = Object.keys(allRoles) as [Role, ...Role[]];
 
 // Generics moved to the Map constructor
 const roleRights = new Map<Role, RoleRights>(Object.entries(allRoles) as [Role, RoleRights][]);

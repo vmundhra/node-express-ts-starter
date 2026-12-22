@@ -1,19 +1,6 @@
 import { type QueryFilter, type Model, type Schema, type PopulateOptions } from 'mongoose';
 
-export interface PaginationOptions {
-  page?: number;
-  limit?: number;
-  sortBy?: string;
-  populate?: string;
-}
-
-export interface PaginatedResult<TDocument> {
-  items: TDocument[];
-  page: number;
-  limit: number;
-  totalPages: number;
-  totalItems: number;
-}
+import type { PaginationOptions } from '../../schemas';
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;

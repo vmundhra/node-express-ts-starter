@@ -1,6 +1,8 @@
 import type { Request } from 'express';
 import type { z } from 'zod';
 
+import type { UserDto } from '../schemas';
+
 export interface RequestValidationSchema {
   params?: z.ZodType;
   query?: z.ZodType;
@@ -25,3 +27,7 @@ export type ValidatedRequest<T extends RequestValidationSchema> = TypedRequest<{
   body: T extends { body: z.ZodType } ? z.infer<T['body']> : unknown;
   query: T extends { query: z.ZodType } ? z.infer<T['query']> : Request['query'];
 }>;
+
+export type AuthenticatedRequest<T extends Request = Request> = T & {
+  user?: UserDto;
+};
