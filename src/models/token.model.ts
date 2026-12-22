@@ -18,8 +18,8 @@ export interface TokenRawAttrs {
 }
 
 /**
- * The document type used inside the application.
- * Merges raw attributes with Mongoose fields and timestamps.
+ * Mongoose document type used internally inside models and services.
+ * Never expose this to controllers or API responses — map to TokenDto instead.
  */
 export type TokenDocument = HydratedDocument<
   TokenRawAttrs & {

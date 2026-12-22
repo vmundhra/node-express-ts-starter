@@ -29,8 +29,8 @@ interface UserMethods {
 }
 
 /**
- * The document type used inside the application.
- * Merges raw attributes, Mongoose fields, and custom instance methods.
+ * Mongoose document type used internally inside models and services.
+ * Never expose this to controllers or API responses — map to UserDto instead.
  */
 export type UserDocument = HydratedDocument<
   UserRawAttrs & {
