@@ -1,4 +1,5 @@
 import { User, type UserDocument } from '../models';
+import paginate from '../utils/paginate';
 import ServiceError from '../utils/ServiceError';
 import { errorTypes } from '../config/errors';
 import type { CreateUserInput, PaginatedResult, PaginationOptions, UpdateUserInput, UserDto, UserFilter } from '../types';
@@ -29,7 +30,7 @@ const createUser = async (userBody: CreateUserInput): Promise<UserDto> => {
  * @returns {Promise<PaginatedResult<UserDto>>}
  */
 const queryUsers = async (filter: UserFilter, options: PaginationOptions): Promise<PaginatedResult<UserDto>> => {
-  const result = await User.paginate(filter, options);
+  const result = await paginate(User, filter, options);
   return {
     ...result,
     items: result.items.map(toUserDto),

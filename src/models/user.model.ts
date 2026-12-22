@@ -1,60 +1,9 @@
-import mongoose, { type HydratedDocument, Model, Schema } from 'mongoose';
+import mongoose, { Schema, type HydratedDocumentFromSchema, type InferSchemaType } from 'mongoose';
 import bcrypt from 'bcryptjs';
 
-import { paginate } from './plugins'; // Imported from plugin file
 import { roles } from '../config/roles';
-import type { PaginatedResult, PaginationOptions } from '../types';
 
-// =========================================================================
-// 1. TYPE ARCHITECTURE
-// =========================================================================
-
-/**
- * Raw data attributes needed to build a new User.
- */
-export interface UserRawAttrs {
-  name: string;
-  email: string;
-  password: string;
-  role?: (typeof roles)[number];
-  isEmailVerified?: boolean;
-}
-
-/**
- * Instance/Document methods available on hydrated instances.
- */
-interface UserMethods {
-  isPasswordMatch(password: string): Promise<boolean>;
-}
-
-/**
- * Mongoose document type used internally inside models and services.
- * Never expose this to controllers or API responses — map to UserDto instead.
- */
-export type UserDocument = HydratedDocument<
-  UserRawAttrs & {
-    role: (typeof roles)[number];
-    isEmailVerified: boolean;
-    createdAt: Date;
-    updatedAt: Date;
-  },
-  UserMethods
->;
-
-/**
- * Static methods accessible directly via `User.<method>()`.
- * Safely inherits the dynamic generic shape from paginate plugin.
- */
-interface UserModel extends Model<UserRawAttrs, unknown, UserMethods, UserDocument> {
-  isEmailTaken(email: string, excludeUserId?: string | mongoose.Types.ObjectId): Promise<boolean>;
-  paginate(filter: mongoose.QueryFilter<UserRawAttrs>, options: PaginationOptions): Promise<PaginatedResult<UserDocument>>;
-}
-
-// =========================================================================
-// 2. SCHEMA & MODEL IMPLEMENTATION
-// =========================================================================
-
-const userSchema = new Schema<UserRawAttrs, UserModel, UserMethods>(
+const userSchema = Schema.create(
   {
     name: { type: String, required: true, trim: true },
     email: {
@@ -82,28 +31,22 @@ const userSchema = new Schema<UserRawAttrs, UserModel, UserMethods>(
   },
   {
     timestamps: true, // Adds createdAt and updatedAt to the DB
+    methods: {
+      async isPasswordMatch(password: string): Promise<boolean> {
+        return bcrypt.compare(password, this.password);
+      },
+    },
+    statics: {
+      async isEmailTaken(email: string, excludeUserId?: string | mongoose.Types.ObjectId): Promise<boolean> {
+        const filter: Record<string, unknown> = { email };
+        if (excludeUserId) {
+          filter._id = { $ne: excludeUserId };
+        }
+        return (await this.findOne(filter)) !== null;
+      },
+    },
   },
 );
-
-// Apply plugins
-userSchema.plugin(paginate);
-
-// Statics
-userSchema.static(
-  'isEmailTaken',
-  async function (email: string, excludeUserId?: string | mongoose.Types.ObjectId): Promise<boolean> {
-    const filter: Record<string, unknown> = { email };
-    if (excludeUserId) {
-      filter._id = { $ne: excludeUserId };
-    }
-    return (await this.findOne(filter)) !== null;
-  },
-);
-
-// Methods
-userSchema.method('isPasswordMatch', async function (password: string): Promise<boolean> {
-  return bcrypt.compare(password, this.password);
-});
 
 // Hooks
 userSchema.pre('save', async function () {
@@ -112,6 +55,17 @@ userSchema.pre('save', async function () {
   }
 });
 
-const User = mongoose.model<UserRawAttrs, UserModel>('User', userSchema);
+/**
+ * Raw persisted attributes inferred from userSchema.
+ */
+export type UserRawAttrs = InferSchemaType<typeof userSchema>;
+
+/**
+ * Mongoose document type used internally inside models and services.
+ * Never expose this to controllers or API responses — map to UserDto instead.
+ */
+export type UserDocument = HydratedDocumentFromSchema<typeof userSchema>;
+
+const User = mongoose.model('User', userSchema);
 
 export default User;

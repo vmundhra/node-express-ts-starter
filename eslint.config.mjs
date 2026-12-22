@@ -37,7 +37,9 @@ export default defineConfig(
     },
   },
   {
-    files: ['**/*.model.ts', '**/*.schema.ts'], // adjust to match your schema file paths
+    // Mongoose's type definitions declare `class NativeDate extends globalThis.Date {}` for Date/timestamp paths,
+    // causing false positives when assigning standard `Date` instances in models and services.
+    files: ['**/*.model.ts', '**/*.schema.ts', '**/*.service.ts'],
     rules: {
       '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
     },

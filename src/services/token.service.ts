@@ -6,7 +6,7 @@ import config from '../config/config';
 import * as userService from './user.service';
 import { Token, type TokenDocument } from '../models';
 import ServiceError from '../utils/ServiceError';
-import { tokenTypes, type TokenType } from '../config/tokens';
+import { tokenTypes, type PersistedTokenType, type TokenType } from '../config/tokens';
 import { errorTypes } from '../config/errors';
 import type { AuthTokens, TokenDto } from '../types';
 
@@ -40,7 +40,7 @@ const saveToken = async (
   token: string,
   userId: string,
   expires: Date,
-  type: TokenType,
+  type: PersistedTokenType,
   blacklisted = false,
 ): Promise<TokenDto> => {
   const tokenDoc = await Token.create({
@@ -53,10 +53,10 @@ const saveToken = async (
   return toTokenDto(tokenDoc);
 };
 
-const verifyToken = async (token: string, type: TokenType): Promise<TokenDto> => {
+const verifyToken = async (token: string, type: PersistedTokenType): Promise<TokenDto> => {
   const secret = new TextEncoder().encode(config.jwt.secret);
   const { payload } = (await jwtVerify(token, secret)) as {
-    payload: { sub: string; type: TokenType };
+    payload: { sub: string; type: PersistedTokenType };
   };
   const tokenDoc = await Token.findOne({
     token,
@@ -70,7 +70,7 @@ const verifyToken = async (token: string, type: TokenType): Promise<TokenDto> =>
   return toTokenDto(tokenDoc);
 };
 
-const revokeToken = async (token: string, type: TokenType): Promise<void> => {
+const revokeToken = async (token: string, type: PersistedTokenType): Promise<void> => {
   const tokenDoc = await Token.findOne({
     token,
     type,
@@ -86,7 +86,7 @@ const deleteTokenById = async (tokenId: string): Promise<void> => {
   await Token.findByIdAndDelete(tokenId);
 };
 
-const deleteUserTokens = async (userId: string, type: TokenType): Promise<void> => {
+const deleteUserTokens = async (userId: string, type: PersistedTokenType): Promise<void> => {
   await Token.deleteMany({ user: userId, type });
 };
 

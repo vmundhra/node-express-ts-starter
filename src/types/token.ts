@@ -1,4 +1,4 @@
-import type { TokenType } from '../config/tokens';
+import type { PersistedTokenType } from '../config/tokens';
 
 /** Single signed token with its expiration timestamp (sent to clients). */
 export interface AuthToken {
@@ -17,7 +17,7 @@ export interface TokenDto {
   id: string;
   token: string;
   userId: string;
-  type: TokenType;
+  type: PersistedTokenType;
   expires: Date;
   blacklisted: boolean;
 }
