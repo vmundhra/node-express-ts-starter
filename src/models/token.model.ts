@@ -1,6 +1,5 @@
 import mongoose, { type HydratedDocument, Model, Schema } from 'mongoose';
 
-import { toJSON } from './plugins';
 import { tokenTypes, type TokenType } from '../config/tokens';
 
 // =========================================================================
@@ -19,8 +18,8 @@ export interface TokenRawAttrs {
 }
 
 /**
- * The document type used inside the application.
- * Merges raw attributes with Mongoose fields and timestamps.
+ * Mongoose document type used internally inside models and services.
+ * Never expose this to controllers or API responses — map to TokenDto instead.
  */
 export type TokenDocument = HydratedDocument<
   TokenRawAttrs & {
@@ -29,19 +28,6 @@ export type TokenDocument = HydratedDocument<
     updatedAt: Date;
   }
 >;
-
-/**
- * The clean shape sent over the wire to API clients.
- * Matches the toJSON plugin transform: removes timestamps and replaces _id with id.
- */
-export interface TokenJSON {
-  id: string;
-  token: string;
-  user: string;
-  type: TokenType;
-  expires: Date;
-  blacklisted: boolean;
-}
 
 type TokenModel = Model<TokenRawAttrs, unknown, unknown, unknown, TokenDocument>;
 
@@ -69,8 +55,6 @@ const tokenSchema = new Schema<TokenRawAttrs, TokenModel>(
     timestamps: true,
   },
 );
-
-tokenSchema.plugin(toJSON);
 
 const Token = mongoose.model<TokenRawAttrs, TokenModel>('Token', tokenSchema);
 

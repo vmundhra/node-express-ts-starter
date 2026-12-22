@@ -13,13 +13,13 @@ import auth from '../../src/middlewares/auth';
 import { tokenService, emailService } from '../../src/services';
 import ApiError from '../../src/utils/ApiError';
 import setupTestDB from '../utils/setupTestDB';
-import { User, Token, type UserDocument } from '../../src/models';
+import { User, Token } from '../../src/models';
+import type { AuthenticatedRequest, UserDto } from '../../src/types';
 import { roleRights } from '../../src/config/roles';
 import { tokenTypes } from '../../src/config/tokens';
 import { userOne, admin, insertUsers } from '../fixtures/user.fixture';
 import { getUserOneAccessToken, getAdminAccessToken } from '../fixtures/token.fixture';
 import { authController } from '../../src/controllers/auth.controller';
-import { type AuthenticatedRequest } from '../../src/middlewares/auth';
 
 setupTestDB();
 
@@ -90,6 +90,18 @@ describe('Auth routes', () => {
       newUser.password = '11111111';
 
       await request(app).post('/v1/auth/register').send(newUser).expect(httpStatus.BAD_REQUEST);
+    });
+
+    test('should ignore role field and always register user with default user role', async () => {
+      const res = await request(app)
+        .post('/v1/auth/register')
+        .send({ ...newUser, role: 'admin' })
+        .expect(httpStatus.CREATED);
+
+      expect(res.body.user.role).toBe('user');
+
+      const dbUser = await User.findById(res.body.user.id);
+      expect(dbUser?.role).toBe('user');
     });
   });
 
@@ -499,7 +511,29 @@ describe('Auth routes', () => {
 });
 
 describe('Auth controller', () => {
-  // Direct controller test
+  // Direct controller unit tests (plain UserDto — no Mongoose document mocking required)
+  test('should send verification email for an authenticated user without mocking Mongoose documents', async () => {
+    const mockUser: UserDto = {
+      id: userOne._id.toHexString(),
+      name: userOne.name,
+      email: userOne.email,
+      role: 'user',
+      isEmailVerified: false,
+    };
+    const generateTokenSpy = jest
+      .spyOn(tokenService, 'generateVerifyEmailToken')
+      .mockResolvedValue('mock-verify-email-token');
+    const sendEmailSpy = jest.spyOn(emailService, 'sendVerificationEmail').mockResolvedValue(undefined);
+    const req = { user: mockUser } as AuthenticatedRequest;
+    const res = httpMocks.createResponse();
+
+    await authController.sendVerificationEmail(req, res);
+
+    expect(generateTokenSpy).toHaveBeenCalledWith(mockUser.id);
+    expect(sendEmailSpy).toHaveBeenCalledWith(mockUser.email, 'mock-verify-email-token');
+    expect(res.statusCode).toBe(httpStatus.NO_CONTENT);
+  });
+
   test('should throw 401 if user is missing from request', async () => {
     const generateTokenSpy = jest.spyOn(tokenService, 'generateVerifyEmailToken');
     const sendEmailSpy = jest.spyOn(emailService, 'sendVerificationEmail');
@@ -542,11 +576,19 @@ describe('Auth middleware', () => {
 
     await auth()(req, httpMocks.createResponse(), next);
 
-    const authenticatedUser = req.user as UserDocument | undefined;
+    const authenticatedUser = req.user as UserDto | undefined;
 
     expect(next).toHaveBeenCalledWith();
     expect(authenticatedUser).toBeDefined();
-    expect(authenticatedUser?._id).toEqual(userOne._id);
+    expect(authenticatedUser).not.toHaveProperty('password');
+    expect(authenticatedUser).not.toHaveProperty('_id');
+    expect(authenticatedUser).toEqual({
+      id: userOne._id.toHexString(),
+      name: userOne.name,
+      email: userOne.email,
+      role: userOne.role,
+      isEmailVerified: userOne.isEmailVerified,
+    });
   });
 
   test('should call next with unauthorized error if access token is not found in header', async () => {

@@ -1,8 +1,10 @@
 import mongoose, { type HydratedDocument, Model, Schema } from 'mongoose';
 import bcrypt from 'bcryptjs';
 
-import { toJSON, paginate, type PaginatedResult } from './plugins'; // Imported from plugin file
+import { paginate } from './plugins'; // Imported from plugin file
 import { roles } from '../config/roles';
+import type { PaginationOptions } from '../schemas';
+import type { PaginatedResult } from '../types';
 
 // =========================================================================
 // 1. TYPE ARCHITECTURE
@@ -27,8 +29,8 @@ interface UserMethods {
 }
 
 /**
- * The document type used inside the application.
- * Merges raw attributes, Mongoose fields, and custom instance methods.
+ * Mongoose document type used internally inside models and services.
+ * Never expose this to controllers or API responses — map to UserDto instead.
  */
 export type UserDocument = HydratedDocument<
   UserRawAttrs & {
@@ -41,33 +43,12 @@ export type UserDocument = HydratedDocument<
 >;
 
 /**
- * The clean shape sent over the wire to API clients.
- * Matches  toJSON test logic exactly: strips password, __v, createdAt, and updatedAt.
- * Replaces _id with string id.
- */
-export interface UserJSON {
-  id: string;
-  name: string;
-  email: string;
-  role: (typeof roles)[number];
-  isEmailVerified: boolean;
-}
-
-/**
  * Static methods accessible directly via `User.<method>()`.
  * Safely inherits the dynamic generic shape from paginate plugin.
  */
 interface UserModel extends Model<UserRawAttrs, unknown, UserMethods, UserDocument> {
-  isEmailTaken(email: string, excludeUserId?: mongoose.Types.ObjectId): Promise<boolean>;
-  paginate(
-    filter: mongoose.QueryFilter<UserRawAttrs>,
-    options: {
-      page?: number;
-      limit?: number;
-      sortBy?: string;
-      populate?: string;
-    },
-  ): Promise<PaginatedResult<UserDocument>>;
+  isEmailTaken(email: string, excludeUserId?: string | mongoose.Types.ObjectId): Promise<boolean>;
+  paginate(filter: mongoose.QueryFilter<UserRawAttrs>, options: PaginationOptions): Promise<PaginatedResult<UserDocument>>;
 }
 
 // =========================================================================
@@ -96,7 +77,6 @@ const userSchema = new Schema<UserRawAttrs, UserModel, UserMethods>(
         validator: (value: string): boolean => /\d/.test(value) && /[a-zA-Z]/.test(value),
         message: 'Password must contain at least one letter and one number',
       },
-      private: true, // Listened to by toJSON plugin
     },
     role: { type: String, enum: roles, default: 'user' },
     isEmailVerified: { type: Boolean, default: false },
@@ -107,17 +87,19 @@ const userSchema = new Schema<UserRawAttrs, UserModel, UserMethods>(
 );
 
 // Apply plugins
-userSchema.plugin(toJSON);
 userSchema.plugin(paginate);
 
 // Statics
-userSchema.static('isEmailTaken', async function (email: string, excludeUserId?: mongoose.Types.ObjectId): Promise<boolean> {
-  const filter: Record<string, unknown> = { email };
-  if (excludeUserId) {
-    filter._id = { $ne: excludeUserId };
-  }
-  return (await this.findOne(filter)) !== null;
-});
+userSchema.static(
+  'isEmailTaken',
+  async function (email: string, excludeUserId?: string | mongoose.Types.ObjectId): Promise<boolean> {
+    const filter: Record<string, unknown> = { email };
+    if (excludeUserId) {
+      filter._id = { $ne: excludeUserId };
+    }
+    return (await this.findOne(filter)) !== null;
+  },
+);
 
 // Methods
 userSchema.method('isPasswordMatch', async function (password: string): Promise<boolean> {

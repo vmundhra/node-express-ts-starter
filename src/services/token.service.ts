@@ -4,15 +4,20 @@ import { Types } from 'mongoose';
 
 import config from '../config/config';
 import * as userService from './user.service';
-import { Token, type TokenDocument, type UserDocument } from '../models';
+import { Token, type TokenDocument } from '../models';
 import ServiceError from '../utils/ServiceError';
 import { tokenTypes, type TokenType } from '../config/tokens';
 import { errorTypes } from '../config/errors';
+import type { AuthTokens, TokenDto } from '../types';
 
-export interface AuthTokens {
-  access: { token: string; expires: Date };
-  refresh: { token: string; expires: Date };
-}
+const toTokenDto = (tokenDoc: TokenDocument): TokenDto => ({
+  id: tokenDoc.id,
+  token: tokenDoc.token,
+  userId: tokenDoc.user.toString(),
+  type: tokenDoc.type,
+  expires: tokenDoc.expires,
+  blacklisted: tokenDoc.blacklisted,
+});
 
 const generateToken = async (
   userId: string,
@@ -37,7 +42,7 @@ const saveToken = async (
   expires: Date,
   type: TokenType,
   blacklisted = false,
-): Promise<TokenDocument> => {
+): Promise<TokenDto> => {
   const tokenDoc = await Token.create({
     user: new Types.ObjectId(userId), // fix for eslint error @typescript-eslint/no-unsafe-class-instance-assignment
     token,
@@ -45,10 +50,10 @@ const saveToken = async (
     blacklisted,
     expires,
   });
-  return tokenDoc;
+  return toTokenDto(tokenDoc);
 };
 
-const verifyToken = async (token: string, type: TokenType): Promise<TokenDocument> => {
+const verifyToken = async (token: string, type: TokenType): Promise<TokenDto> => {
   const secret = new TextEncoder().encode(config.jwt.secret);
   const { payload } = (await jwtVerify(token, secret)) as {
     payload: { sub: string; type: TokenType };
@@ -62,16 +67,36 @@ const verifyToken = async (token: string, type: TokenType): Promise<TokenDocumen
   if (!tokenDoc) {
     throw new Error('Token not found');
   }
-  return tokenDoc;
+  return toTokenDto(tokenDoc);
 };
 
-const generateAuthTokens = async (user: UserDocument): Promise<AuthTokens> => {
+const revokeToken = async (token: string, type: TokenType): Promise<void> => {
+  const tokenDoc = await Token.findOne({
+    token,
+    type,
+    blacklisted: false,
+  });
+  if (!tokenDoc) {
+    throw new ServiceError(errorTypes.NOT_FOUND, 'Not found');
+  }
+  await tokenDoc.deleteOne();
+};
+
+const deleteTokenById = async (tokenId: string): Promise<void> => {
+  await Token.findByIdAndDelete(tokenId);
+};
+
+const deleteUserTokens = async (userId: string, type: TokenType): Promise<void> => {
+  await Token.deleteMany({ user: userId, type });
+};
+
+const generateAuthTokens = async (userId: string): Promise<AuthTokens> => {
   const accessTokenExpires = addMinutes(new Date(), config.jwt.accessExpirationMinutes);
-  const accessToken = await generateToken(user.id, accessTokenExpires, tokenTypes.ACCESS);
+  const accessToken = await generateToken(userId, accessTokenExpires, tokenTypes.ACCESS);
 
   const refreshTokenExpires = addDays(new Date(), config.jwt.refreshExpirationDays);
-  const refreshToken = await generateToken(user.id, refreshTokenExpires, tokenTypes.REFRESH);
-  await saveToken(refreshToken, user.id, refreshTokenExpires, tokenTypes.REFRESH);
+  const refreshToken = await generateToken(userId, refreshTokenExpires, tokenTypes.REFRESH);
+  await saveToken(refreshToken, userId, refreshTokenExpires, tokenTypes.REFRESH);
 
   return {
     access: {
@@ -96,20 +121,33 @@ const generateResetPasswordToken = async (email: string): Promise<string> => {
   return resetPasswordToken;
 };
 
-const generateVerifyEmailToken = async (user: Pick<UserDocument, 'id'>): Promise<string> => {
+const generateVerifyEmailToken = async (userId: string): Promise<string> => {
   const expires = addMinutes(new Date(), config.jwt.verifyEmailExpirationMinutes);
-  const verifyEmailToken = await generateToken(user.id, expires, tokenTypes.VERIFY_EMAIL);
-  await saveToken(verifyEmailToken, user.id, expires, tokenTypes.VERIFY_EMAIL);
+  const verifyEmailToken = await generateToken(userId, expires, tokenTypes.VERIFY_EMAIL);
+  await saveToken(verifyEmailToken, userId, expires, tokenTypes.VERIFY_EMAIL);
   return verifyEmailToken;
 };
 
-export { generateToken, saveToken, verifyToken, generateAuthTokens, generateResetPasswordToken, generateVerifyEmailToken };
+export {
+  generateToken,
+  saveToken,
+  verifyToken,
+  revokeToken,
+  deleteTokenById,
+  deleteUserTokens,
+  generateAuthTokens,
+  generateResetPasswordToken,
+  generateVerifyEmailToken,
+};
 
 // Export as service object for controller use
 export const tokenService = {
   generateToken,
   saveToken,
   verifyToken,
+  revokeToken,
+  deleteTokenById,
+  deleteUserTokens,
   generateAuthTokens,
   generateResetPasswordToken,
   generateVerifyEmailToken,
