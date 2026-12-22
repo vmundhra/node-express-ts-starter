@@ -1,7 +1,7 @@
 import mongoose, { type HydratedDocument, Model, Schema } from 'mongoose';
 import bcrypt from 'bcryptjs';
 
-import { toJSON, paginate } from './plugins'; // Imported from plugin file
+import { paginate } from './plugins'; // Imported from plugin file
 import { roles } from '../config/roles';
 import type { PaginatedResult, PaginationOptions } from '../types';
 
@@ -76,7 +76,6 @@ const userSchema = new Schema<UserRawAttrs, UserModel, UserMethods>(
         validator: (value: string): boolean => /\d/.test(value) && /[a-zA-Z]/.test(value),
         message: 'Password must contain at least one letter and one number',
       },
-      private: true, // Listened to by toJSON plugin
     },
     role: { type: String, enum: roles, default: 'user' },
     isEmailVerified: { type: Boolean, default: false },
@@ -87,7 +86,6 @@ const userSchema = new Schema<UserRawAttrs, UserModel, UserMethods>(
 );
 
 // Apply plugins
-userSchema.plugin(toJSON);
 userSchema.plugin(paginate);
 
 // Statics
