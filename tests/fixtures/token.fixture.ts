@@ -1,19 +1,3 @@
-/*
-
-import { addMinutes } from 'date-fns';
-
-import config from '../../src/config/config';
-import { tokenTypes } from '../../src/config/tokens';
-import { tokenService } from '../../src/services/token.service';
-import { userOne, admin } from './user.fixture';
-
-const accessTokenExpires = addMinutes(new Date(), config.jwt.accessExpirationMinutes);
-const userOneAccessToken = tokenService.generateToken(userOne._id.toHexString(), accessTokenExpires, tokenTypes.ACCESS);
-const adminAccessToken = tokenService.generateToken(admin._id.toHexString(), accessTokenExpires, tokenTypes.ACCESS);
-
-export { userOneAccessToken, adminAccessToken };
-*/
-
 import { addMinutes } from 'date-fns';
 
 import config from '../../src/config/config';

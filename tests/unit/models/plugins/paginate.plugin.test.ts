@@ -2,17 +2,10 @@ import mongoose from 'mongoose';
 
 import setupTestDB from '../../../utils/setupTestDB';
 import { paginate } from '../../../../src/models/plugins';
-
-interface PaginateResult<T> {
-  items: T[];
-  page: number;
-  limit: number;
-  totalPages: number;
-  totalItems: number;
-}
+import type { PaginatedResult } from '../../../../src/types';
 
 interface PaginateCapable<T> {
-  paginate(filter?: Record<string, unknown>, options?: Record<string, unknown>): Promise<PaginateResult<T>>;
+  paginate(filter?: Record<string, unknown>, options?: Record<string, unknown>): Promise<PaginatedResult<T>>;
 }
 
 interface ProjectDoc {
