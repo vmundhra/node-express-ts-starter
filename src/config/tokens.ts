@@ -6,3 +6,7 @@ export const tokenTypes = {
 } as const;
 
 export type TokenType = (typeof tokenTypes)[keyof typeof tokenTypes];
+
+export const persistedTokenTypes = [tokenTypes.REFRESH, tokenTypes.RESET_PASSWORD, tokenTypes.VERIFY_EMAIL] as const;
+
+export type PersistedTokenType = (typeof persistedTokenTypes)[number];

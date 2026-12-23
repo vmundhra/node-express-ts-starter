@@ -61,7 +61,7 @@ cp .env.example .env
 - [Authentication](#authentication)
 - [Authorization](#authorization)
 - [Logging](#logging)
-- [Custom Mongoose Plugin](#custom-mongoose-plugin)
+- [Pagination](#pagination)
 - [Linting](#linting)
 - [Contributing](#contributing)
 
@@ -213,7 +213,7 @@ HTTP Request
 | `src/schemas/` | Shared Zod building blocks (`passwordSchema`, `roleSchema`, `objectIdSchema`, `jwtTokenSchema`) and reusable input/query schemas, plus their inferred TypeScript types (`z.infer`). | `createUserInputSchema`, `updateUserInputSchema`, `userFilterSchema`, `paginationQuerySchema`, `CreateUserInput`, `UpdateUserInput`, `UserFilter`, `PaginationOptions` |
 | `src/validations/` | Thin route-level `{ params, query, body }` wrappers composed from `src/schemas/` using `.omit()` and `.extend()`. | `authValidation.register` (`createUserInputSchema.omit({ role: true })`), `userValidation.createUser` (`createUserInputSchema.extend({ role: roleSchema })`) |
 | `src/types/` | Plain TypeScript output DTOs and Express request helpers (zero runtime overhead on DB reads). | `UserDto`, `TokenDto`, `AuthTokens`, `PaginatedResult`, `ValidatedRequest`, `AuthenticatedRequest` |
-| `src/models/` | Mongoose schemas and DB-only document types (`*RawAttrs`, `*Document`). **Only imported inside `src/models/` and `src/services/`.** | `UserDocument`, `TokenDocument` |
+| `src/models/` | Mongoose `Schema.create(...)` models and inferred DB-only document types (`*RawAttrs`, `*Document`). **Only imported inside `src/models/` and `src/services/`.** | `UserDocument`, `TokenDocument` |
 
 ### Why outputs are plain interfaces (not Zod schemas)
 
@@ -408,32 +408,22 @@ This app uses pm2 in production mode, which is already configured to store the l
 
 Note: API request information (request url, response code, timestamp, etc.) are also automatically logged (using [morgan](https://github.com/expressjs/morgan)).
 
-## Custom Mongoose Plugin
+## Pagination
 
-The app includes a custom Mongoose plugin for pagination in `src/models/plugins`.
-
-```ts
-import mongoose, { Schema } from 'mongoose';
-import { paginate } from './plugins';
-
-const userSchema = new Schema({/* schema definition here */}, { timestamps: true });
-
-userSchema.plugin(paginate);
-
-const User = mongoose.model('User', userSchema);
-```
+The app includes a strongly typed pagination helper in `src/utils/paginate.ts` that works directly with any Mongoose model (no per-model plugin registration or type casts required).
 
 *(API response shaping — such as stripping `password` and exposing `id` instead of `_id` — is handled explicitly by DTO mappers like `toUserDto` in the service layer rather than a Mongoose `toJSON` plugin.)*
 
 ### paginate
 
-The paginate plugin adds the `paginate` static method to the Mongoose schema.
-
-Adding this plugin to the `User` model schema allows your service to paginate queries and map results to DTOs:
+Pass any Mongoose model, filter, and pagination options directly to `paginate` in your service, then map the returned hydrated documents to DTOs:
 
 ```ts
+import { User } from '../models';
+import paginate from '../utils/paginate';
+
 const queryUsers = async (filter: UserFilter, options: PaginationOptions): Promise<PaginatedResult<UserDto>> => {
-  const result = await User.paginate(filter, options);
+  const result = await paginate(User, filter, options);
   return {
     ...result,
     items: result.items.map(toUserDto),
@@ -441,7 +431,7 @@ const queryUsers = async (filter: UserFilter, options: PaginationOptions): Promi
 };
 ```
 
-The `filter` param is a Mongo filter (typed as `UserFilter` at the service boundary).
+The `filter` param is a Mongo filter (type-checked against the model's schema and typed as `UserFilter` at the service boundary).
 
 The `options` param can have the following (optional) fields:
 
@@ -450,12 +440,13 @@ const options: PaginationOptions = {
   sortBy: 'name:desc', // sort order
   limit: 5, // maximum items per page
   page: 2, // page number
+  populate: 'company.industry,program', // optional dot-notated and/or comma-separated populate paths
 };
 ```
 
-The plugin also supports sorting by multiple criteria (separated by a comma): `sortBy: 'name:desc,role:asc'`
+The helper also supports sorting by multiple criteria (separated by a comma): `sortBy: 'name:desc,role:asc'`.
 
-The `paginate` method returns a Promise, which fulfills with an object having the following properties:
+The `paginate` function returns a Promise, which fulfills with an object having the following properties:
 
 ```json
 {
