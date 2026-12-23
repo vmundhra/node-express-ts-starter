@@ -1,6 +1,6 @@
 {
   "name": "node-express-ts-starter",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A production-ready Node.js and Express.js starter template built with TypeScript, featuring a clean architecture and modern development practices.",
   "main": "dist/index.js",
   "repository": {
